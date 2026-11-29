@@ -132,10 +132,12 @@
     <ClCompile Include="src\DataGenerator.cpp" />
     <ClCompile Include="src\KalmanFilter.cpp" />
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\VBAKF.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\DataGenerator.h" />
     <ClInclude Include="include\KalmanFilter.h" />
+    <ClInclude Include="include\VBAKF.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

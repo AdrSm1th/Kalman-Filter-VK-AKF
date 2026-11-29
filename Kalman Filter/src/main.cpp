@@ -1,5 +1,6 @@
 #include "DataGenerator.h"
 #include "KalmanFilter.h"
+#include "VBAKF.h"
 
 #include <vector>
 #include <fstream>
@@ -48,5 +49,26 @@ int main() {
 	}
 
 	data_kf.close();
+
+
+	double alpha0 = 1.0;
+	double beta0 = 1.0;
+	double rho = 0.98;
+	int iterations = 3;
+	VBAKF VBA_KF(m0, P0, alpha0, beta0, Q, rho, iterations);
+	std::ofstream data_vbakf("vbakf.csv");
+	if (!data_vbakf.is_open()) {
+		std::cerr << "Ошибка открытия файла\n";
+		return 1;
+	}
+
+	for (const Sample& sample : samples)
+	{
+		VBA_KF.update(sample.measurement);
+		data_vbakf << VBA_KF.getM() << "," << VBA_KF.getP() << "," << VBA_KF.getEffectiveR() << "\n";
+
+	}
+
+	data_vbakf.close();
 
 }
