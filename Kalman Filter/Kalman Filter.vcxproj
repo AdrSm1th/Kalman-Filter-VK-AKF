@@ -135,6 +135,7 @@
     <ClCompile Include="src\VBAKF.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="include\ARMSE.h" />
     <ClInclude Include="include\DataGenerator.h" />
     <ClInclude Include="include\KalmanFilter.h" />
     <ClInclude Include="include\VBAKF.h" />

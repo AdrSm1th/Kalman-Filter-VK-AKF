@@ -6,6 +6,20 @@ KalmanFilter::KalmanFilter(double m0, double P0, double Q, double R)
 
 }
 
+KalmanFilter::KalmanFilter()
+	: m_(0), P_(0), Q_(0), R_(0)
+{
+
+}
+
+void KalmanFilter::init(double m0, double P0, double Q, double R)
+{
+	m_ = m0;
+	P_ = P0;
+	Q_ = Q;
+	R_ = R;
+}
+
 void KalmanFilter::update(double measurement)
 {
 	double P_pred = P_ + Q_;

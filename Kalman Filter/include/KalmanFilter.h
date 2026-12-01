@@ -4,6 +4,8 @@ class KalmanFilter
 {
 public:
 	KalmanFilter(double m0, double P0, double Q, double R);
+	KalmanFilter();
+	void init(double m0, double P0, double Q, double R);
 	void update(double measurement);
 
 	double getM() const noexcept;

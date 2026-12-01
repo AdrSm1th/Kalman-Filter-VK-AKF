@@ -4,7 +4,8 @@ class VBAKF
 {
 public:
 	VBAKF(double m0, double P0, double alpha0, double beta0, double Q, double rho, int iterations);
-
+	VBAKF();
+	void init(double m0, double P0, double alpha0, double beta0, double Q, double rho, int iterations);
 	void update(double measurement);
 
 	double getEffectiveR();
