@@ -102,4 +102,5 @@ void TemperatureModel::build_A()
 			}
 		}
 	}
+	A_.setFromTriplets(triplets.begin(), triplets.end());
 }
