@@ -102,7 +102,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>include/;C:\vcpkg\installed\x64-windows\include\eigen3</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -132,12 +132,14 @@
     <ClCompile Include="src\DataGenerator.cpp" />
     <ClCompile Include="src\KalmanFilter.cpp" />
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\TemperatureModel.cpp" />
     <ClCompile Include="src\VBAKF.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\ARMSE.h" />
     <ClInclude Include="include\DataGenerator.h" />
     <ClInclude Include="include\KalmanFilter.h" />
+    <ClInclude Include="include\TemperatureModel.h" />
     <ClInclude Include="include\VBAKF.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
