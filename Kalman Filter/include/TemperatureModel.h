@@ -10,16 +10,21 @@ public:
 
 	double getHeatFlow(int i, int j);
 
+	int getN();
 
+	void setCurrentTemperature(const Eigen::VectorXd &vec);
 
+	Eigen::SparseMatrix<double> getA();
+	Eigen::SparseMatrix<int> getH();
 
 private:
 	Eigen::VectorXd temperature_;
-	double nX_;
-	double nY_;
+	int nX_;
+	int nY_;
 	double a_;
 	double delta_t_;
 	int neighboursCount(int i, int j) const;
 	Eigen::SparseMatrix<double> A_;
+	Eigen::SparseMatrix<int> H_;
 	void build_A();
 };

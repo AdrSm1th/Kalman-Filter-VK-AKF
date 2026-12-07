@@ -1,4 +1,5 @@
 #include "DataGenerator.h"
+#include "TemperatureModel.h"
 
 #include <random>
 
@@ -26,7 +27,7 @@ double getTrueR(int step, const GeneratorConfig &config) {
 	}
 }
 
-std::vector<Sample> gen_samples(const GeneratorConfig &config) {
+std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel &model) {
 	std::vector<Sample> samples;
 	samples.reserve(config.sampleCount);
 
@@ -40,25 +41,37 @@ std::vector<Sample> gen_samples(const GeneratorConfig &config) {
 		0.0, 1.0
 	);
 
-	double temperature = config.initialTemperature;
+
 	Sample sample;
+
+	int n = model.getN();
+
+	sample.trueTemperature.resize(n, config.initialTemperature);
+	sample.measurement.resize(n);
+	sample.trueR.resize(n, getTrueR(0, config));
+
 	sample.step = 0;
-	sample.trueTemperature = temperature;
-	sample.measurement = temperature + measurementNoise(gen) * std::sqrt(0.2);
-	sample.trueR = 0.2;
 	samples.push_back(sample);
 
-	for (int i = 1; i < config.sampleCount; i++) {
-		temperature += processNoise(gen);
+	for (int i = 0; i < config.sampleCount; i++) {
 
-		double R = getTrueR(i, config);
+		sample.trueTemperature = model.getA() * sample.trueTemperature;
 
-		double v = measurementNoise(gen) * std::sqrt(R);
+		for (int i = 0; i < n; i++)
+		{
+			sample.trueTemperature[i] += processNoise(gen);
+		}
+
+		sample.trueR.setConstant(getTrueR(i, config));
+
+		sample.measurement = model.getH() * sample.trueTemperature;
+
+		for (int i = 0; i < n; i++)
+		{
+			sample.measurement[i] += measurementNoise(gen) * std::sqrt(sample.trueR[i]);
+		}
 
 		sample.step = i;
-		sample.trueTemperature = temperature;
-		sample.measurement = temperature + v;
-		sample.trueR = R;
 
 		samples.push_back(sample);
 	}

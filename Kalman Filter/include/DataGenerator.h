@@ -1,12 +1,13 @@
 #pragma once
 
 #include <vector>
+#include <Eigen\Dense>
 
 struct Sample {
 	int step = 0;
-	double trueTemperature = 0;
-	double measurement = 0;
-	double trueR = 0;
+	Eigen::VectorXd trueTemperature;
+	Eigen::VectorXd measurement;
+	Eigen::VectorXd trueR;
 };
 
 enum class NoiseType {

@@ -1,4 +1,6 @@
 #include "TemperatureModel.h"
+#include <Eigen\Sparse>
+#include <vector>
 #include <fstream>
 
 TemperatureModel::TemperatureModel(const char* filename)
@@ -7,10 +9,23 @@ TemperatureModel::TemperatureModel(const char* filename)
 	data >> nX_ >> nY_ >> a_ >> delta_t_;
 
 	temperature_.resize(nX_ * nY_);
-	for (int i = 0; i < nX_ * nY_; i++)
+	//for (int i = 0; i < nX_ * nY_; i++)
+	//{
+	//	data >> temperature_[i];
+	//}
+	int d = 0;
+	data >> d;
+
+	std::vector<Eigen::Triplet<double>> triplets;
+
+	for (int i = 0; i < d; i++)
 	{
-		data >> temperature_[i];
+		int d_id;
+		data >> d_id;
+
+		triplets.emplace_back(i, d_id, 1);
 	}
+	H_.setFromTriplets(triplets.begin(), triplets.end());
 }
 
 double TemperatureModel::getHeatFlow(int i, int j)
@@ -72,35 +87,59 @@ int TemperatureModel::neighboursCount(int i, int j) const
 
 void TemperatureModel::build_A()
 {
-
+	int n = nX_ * nY_;
 	double adt = a_ * delta_t_;
+
+	A_.resize(n, n);
+
 	std::vector<Eigen::Triplet<double>> triplets;
-	for (int i = 0; i < nX_ * nY_; i++)
+	triplets.reserve(5 * n);
+
+	for (int k = 0; k < n; k++)
 	{
-		triplets.emplace_back(i, i, 1.0 - adt * neighboursCount(i, i));
-		for (int j = i + 1; j < nX_ * nY_; j++)
+		int i = k / nY_;
+		int j = k % nY_;
+
+		triplets.emplace_back(k, k,
+			1.0 - adt * neighboursCount(i, j));
+
+		if (i > 0)
 		{
-			if (i > 0)
-			{
-				triplets.emplace_back(i - 1, j, adt);
-				triplets.emplace_back(j, i - 1, adt);
-			}
-			if (i < nX_ - 1)
-			{
-				triplets.emplace_back(i + 1, j, adt);
-				triplets.emplace_back(j, i + 1, adt);
-			}
-			if (j > 0)
-			{
-				triplets.emplace_back(i, j - 1, adt);
-				triplets.emplace_back(j - 1, i, adt);
-			}
-			if (j < nY_ - 1)
-			{
-				triplets.emplace_back(i, j + 1, adt);
-				triplets.emplace_back(j + 1, i, adt);
-			}
+			triplets.emplace_back(k, k - nY_, adt);
+		}
+		if (i < nX_ - 1)
+		{
+			triplets.emplace_back(k, k + nY_, adt);
+		}
+		if (j > 0)
+		{
+			triplets.emplace_back(k, k - 1, adt);
+		}
+		if (j < nY_ - 1)
+		{
+			triplets.emplace_back(k, k + 1, adt);
 		}
 	}
+
 	A_.setFromTriplets(triplets.begin(), triplets.end());
+}
+
+int TemperatureModel::getN()
+{
+	return nX_ * nY_;
+}
+
+void TemperatureModel::setCurrentTemperature(const Eigen::VectorXd& vec)
+{
+	temperature_ = vec;
+}
+
+Eigen::SparseMatrix<double> TemperatureModel::getA()
+{
+	return A_;
+}
+
+Eigen::SparseMatrix<int> TemperatureModel::getH()
+{
+	return H_;
 }
