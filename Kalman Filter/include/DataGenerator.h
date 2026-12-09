@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TemperatureModel.h"
+
 #include <vector>
 #include <Eigen\Dense>
 
@@ -35,4 +37,4 @@ struct GeneratorConfig {
    NoiseType scenario = NoiseType::Jump;
 };
 
-std::vector<Sample> gen_samples(const GeneratorConfig &config);
+std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel &model);

@@ -1,19 +1,24 @@
 #pragma once
 
+#include <Eigen/Sparse>
+#include <Eigen/Dense>
+
 class KalmanFilter
 {
 public:
-	KalmanFilter(double m0, double P0, double Q, double R);
+	KalmanFilter(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q, const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A, const Eigen::SparseMatrix<double> &H);
 	KalmanFilter();
-	void init(double m0, double P0, double Q, double R);
-	void update(double measurement);
+	void init(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q, const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A, const Eigen::SparseMatrix<double> &H);
+	void update(const Eigen::VectorXd &measurement);
 
-	double getM() const noexcept;
-	double getP() const noexcept;
+	Eigen::VectorXd getM() const noexcept;
+	Eigen::MatrixXd getP() const noexcept;
 
 private:
-	double m_;
-	double P_;
-	double Q_;
-	double R_;
+	Eigen::VectorXd m_;
+	Eigen::MatrixXd P_;
+	Eigen::VectorXd R_;
+	Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_;
+	Eigen::SparseMatrix<double> A_;
+	Eigen::SparseMatrix<double> H_;
 };

@@ -46,9 +46,9 @@ std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel 
 
 	int n = model.getN();
 
-	sample.trueTemperature.resize(n, config.initialTemperature);
-	sample.measurement.resize(n);
-	sample.trueR.resize(n, getTrueR(0, config));
+	sample.trueTemperature.setConstant(n, config.initialTemperature);
+	sample.measurement = model.getH() * sample.trueTemperature;
+	sample.trueR.setConstant(n, getTrueR(0, config));
 
 	sample.step = 0;
 	samples.push_back(sample);

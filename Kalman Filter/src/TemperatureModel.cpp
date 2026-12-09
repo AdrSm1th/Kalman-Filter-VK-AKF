@@ -6,17 +6,26 @@
 TemperatureModel::TemperatureModel(const char* filename)
 {
 	std::ifstream data(filename);
+	if (!data.is_open())
+	{
+		throw std::runtime_error("Cannot open model file");
+	}
 	data >> nX_ >> nY_ >> a_ >> delta_t_;
 
-	temperature_.resize(nX_ * nY_);
+	//temperature_.resize(nX_ * nY_);
 	//for (int i = 0; i < nX_ * nY_; i++)
 	//{
 	//	data >> temperature_[i];
 	//}
+	build_A();
+
 	int d = 0;
 	data >> d;
 
+	H_.resize(d, nX_ * nY_);
+
 	std::vector<Eigen::Triplet<double>> triplets;
+	triplets.reserve(d);
 
 	for (int i = 0; i < d; i++)
 	{
@@ -28,38 +37,38 @@ TemperatureModel::TemperatureModel(const char* filename)
 	H_.setFromTriplets(triplets.begin(), triplets.end());
 }
 
-double TemperatureModel::getHeatFlow(int i, int j)
-{
-	int nn = 0;
-
-	double result = 0.0;
-
-	if (i > 0)
-	{
-		nn++;
-		result += temperature_[(i - 1) * nY_ + j];
-	}
-	if (i < nX_ - 1)
-	{
-		nn++;
-		result += temperature_[(i + 1) * nY_ + j];
-	}
-	if (j > 0)
-	{
-		nn++;
-		result += temperature_[i * nY_ + j - 1];
-	}
-	if (j < nY_ - 1)
-	{
-		nn++;
-		result += temperature_[i * nY_ + j + 1];
-	}
-
-	result *= a_;
-	result += -a_ * nn * temperature_[i * nY_ + j];
-
-	return result;
-}
+//double TemperatureModel::getHeatFlow(int i, int j)
+//{
+//	int nn = 0;
+//
+//	double result = 0.0;
+//
+//	if (i > 0)
+//	{
+//		nn++;
+//		result += temperature_[(i - 1) * nY_ + j];
+//	}
+//	if (i < nX_ - 1)
+//	{
+//		nn++;
+//		result += temperature_[(i + 1) * nY_ + j];
+//	}
+//	if (j > 0)
+//	{
+//		nn++;
+//		result += temperature_[i * nY_ + j - 1];
+//	}
+//	if (j < nY_ - 1)
+//	{
+//		nn++;
+//		result += temperature_[i * nY_ + j + 1];
+//	}
+//
+//	result *= a_;
+//	result += -a_ * nn * temperature_[i * nY_ + j];
+//
+//	return result;
+//}
 
 int TemperatureModel::neighboursCount(int i, int j) const
 {
@@ -129,17 +138,17 @@ int TemperatureModel::getN()
 	return nX_ * nY_;
 }
 
-void TemperatureModel::setCurrentTemperature(const Eigen::VectorXd& vec)
-{
-	temperature_ = vec;
-}
+//void TemperatureModel::setCurrentTemperature(const Eigen::VectorXd& vec)
+//{
+//	temperature_ = vec;
+//}
 
 Eigen::SparseMatrix<double> TemperatureModel::getA()
 {
 	return A_;
 }
 
-Eigen::SparseMatrix<int> TemperatureModel::getH()
+Eigen::SparseMatrix<double> TemperatureModel::getH()
 {
 	return H_;
 }
