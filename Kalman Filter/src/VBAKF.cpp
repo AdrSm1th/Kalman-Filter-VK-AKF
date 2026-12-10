@@ -1,6 +1,8 @@
 #include "VBAKF.h"
 #include <cmath>
 #include <stdexcept>
+#include <Eigen/Sparse>
+#include <Eigen/Dense>
 
 VBAKF::VBAKF(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
 	const Eigen::VectorXd& alpha0, const Eigen::VectorXd& beta0,

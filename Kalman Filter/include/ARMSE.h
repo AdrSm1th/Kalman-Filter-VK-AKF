@@ -1,6 +1,9 @@
 #pragma once
 
 #include "VBAKF.h"
+#include "TemperatureModel.h"
+#include <Eigen/Sparse>
+#include <Eigen/Dense>
 #include "KalmanFilter.h"
 #include "DataGenerator.h"
 #include <type_traits>
@@ -9,60 +12,76 @@
 
 const int EXP_COUNT = 100;
 template <typename Filter>
-double ARMSE(bool isFiltered)
+Eigen::VectorXd ARMSE(bool isFiltered)
 {
-	//double armse = 0.0;
-	//GeneratorConfig config;
+	GeneratorConfig config;
+	TemperatureModel model("data/in.txt");
 
-	//std::vector<double> RMSE(config.sampleCount);
+	auto A = model.getA();
+	auto H = model.getH();
 
-	//for (int seed = 0; seed < EXP_COUNT; seed++)
-	//{
-	//	config.seed = seed;
+	int zones = A.rows();
+	int sensors = H.rows();
 
-	//	//std::vector<Sample> samples = gen_samples(config);
-	//	
-	//	double m0 = config.initialTemperature;
-	//	double P0 = 1.0;
-	//	double Q = config.Q;
-	//	//double R = samples[0].trueR;
+	Eigen::VectorXd armse = Eigen::VectorXd::Zero(zones);
 
-	//	double alpha0 = 1.0;
-	//	double beta0 = 1.0;
-	//	double rho = 0.98;
-	//	int iterations = 3;
 
-	//	Filter filter;
+	std::vector<Eigen::VectorXd> RMSE(config.sampleCount, Eigen::VectorXd::Zero(zones));
 
-	//	if constexpr (std::is_same_v<Filter, KalmanFilter>)
-	//	{
-	//		filter.init(m0, P0, Q, R);
-	//	}
-	//	else if constexpr (std::is_same_v<Filter, VBAKF>)
-	//	{
-	//		filter.init(m0, P0, alpha0, beta0, Q, rho, iterations);
-	//	}
+	for (int seed = 0; seed < EXP_COUNT; seed++)
+	{
+		config.seed = seed;
 
-	//	for (int i = 0; i < config.sampleCount; i++)
-	//	{
-	//		if (isFiltered)
-	//		{
-	//			//filter.update(samples[i].measurement);
-	//			RMSE[i] += pow((samples[i].trueTemperature - filter.getM()), 2);
-	//		}
-	//		else
-	//		{
-	//			//RMSE[i] += pow((samples[i].trueTemperature - samples[i].measurement), 2);
-	//		}
-	//	}
+		std::vector<Sample> samples = gen_samples(config, model);
+		
+		Eigen::VectorXd m0(zones);
+		m0.setConstant(config.initialTemperature);
+		Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(zones,zones);
 
-	//}
+		Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q(zones);
+		Q.diagonal().setConstant(config.Q);
 
-	//for (int i = 0; i < config.sampleCount; i++)
-	//{
-	//	armse += sqrt(RMSE[i] / EXP_COUNT);
-	//}
-	//armse = armse / config.sampleCount;
 
-	//return armse;
+		Eigen::VectorXd R = samples[0].trueR;
+
+		Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(sensors);
+		Eigen::VectorXd beta0 = Eigen::VectorXd::Ones(sensors);
+		double rho = 0.98;
+		int iterations = 3;
+
+		Filter filter;
+
+		if constexpr (std::is_same_v<Filter, KalmanFilter>)
+		{
+			filter.init(m0, P0, config.Q, R, A, H);
+		}
+		else if constexpr (std::is_same_v<Filter, VBAKF>)
+		{
+			filter.init(m0, P0, alpha0, beta0, Q, A, H, rho, iterations);
+		}
+
+		for (int i = 0; i < config.sampleCount; i++)
+		{
+			if (isFiltered)
+			{
+				filter.update(samples[i].measurement);
+				RMSE[i].array() += (samples[i].trueTemperature - filter.getM()).array() * (samples[i].trueTemperature - filter.getM()).array();
+			}
+			else
+			{
+				RMSE[i].array() += (samples[i].trueTemperature - samples[i].measurement).array() * (samples[i].trueTemperature - samples[i].measurement).array();
+			}
+		}
+
+	}
+
+	for (int i = 0; i < config.sampleCount; i++)
+	{
+		armse.array() += (RMSE[i].array() / EXP_COUNT).sqrt();
+	}
+	armse.array() = armse.array() / config.sampleCount;
+
+	return armse;
+
+
 }

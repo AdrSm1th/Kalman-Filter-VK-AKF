@@ -118,4 +118,35 @@ int main() {
 	}
 	vbakf_data.close();
 
+
+	std::cout << "\nЗапуск расчета ARMSE (100 экспериментов)... Пожалуйста, подождите.\n";
+
+	// Считаем ошибки для обоих фильтров
+	Eigen::VectorXd armse_kf = ARMSE<KalmanFilter>(true);
+	Eigen::VectorXd armse_vbakf = ARMSE<VBAKF>(true);
+
+	// Опционально: считаем ошибку без фильтра (только по датчикам)
+	 Eigen::VectorXd armse_raw = ARMSE<VBAKF>(false); 
+
+	// Сохраняем в CSV
+	std::ofstream armse_file("armse_results.csv");
+	if (armse_file.is_open())
+	{
+		armse_file << "zone,kf_armse,vbakf_armse,not_filtered\n";
+
+		for (int i = 0; i < armse_kf.size(); ++i)
+		{
+			armse_file << i << ","
+				<< armse_kf[i] << ","
+				<< armse_vbakf[i] << ","
+				<< armse_raw[i] << "\n";
+		}
+
+		armse_file.close();
+		std::cout << "Результаты ARMSE успешно сохранены в 'armse_results.csv'\n";
+	}
+	else
+	{
+		std::cerr << "Ошибка: Не удалось открыть 'armse_results.csv' для записи.\n";
+	}
 }
