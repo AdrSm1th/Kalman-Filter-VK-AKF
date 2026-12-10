@@ -1,25 +1,39 @@
 #pragma once
 
+#include <Eigen/Sparse>
+#include <Eigen/Dense>
+
 class VBAKF
 {
 public:
-	VBAKF(double m0, double P0, double alpha0, double beta0, double Q, double rho, int iterations);
+	VBAKF(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, 
+		const Eigen::VectorXd &alpha0, const Eigen::VectorXd &beta0,
+		const Eigen::DiagonalMatrix<double, Eigen::Dynamic> &Q, 
+		const Eigen::SparseMatrix<double> &A, const Eigen::SparseMatrix<double> &H,
+		double rho, int iterations);
 	VBAKF();
-	void init(double m0, double P0, double alpha0, double beta0, double Q, double rho, int iterations);
-	void update(double measurement);
+	void init(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0,
+		const Eigen::VectorXd &alpha0, const Eigen::VectorXd &beta0,
+		const Eigen::DiagonalMatrix<double, Eigen::Dynamic> &Q, 
+		const Eigen::SparseMatrix<double>& A, const Eigen::SparseMatrix<double>& H,
+		double rho, int iterations);
 
-	double getEffectiveR();
-	double getPosteriorMeanR();
+	void update(const Eigen::VectorXd &measurement);
 
-	double getM();
-	double getP();
+	Eigen::DiagonalMatrix<double, Eigen::Dynamic> getEffectiveR();
+	Eigen::VectorXd getPosteriorMeanR();
+
+	Eigen::VectorXd getM();
+	Eigen::MatrixXd getP();
 	
 private:
-	double m_;
-	double P_;
-	double alpha_;
-	double beta_;
-	double Q_;
+	Eigen::VectorXd m_;
+	Eigen::MatrixXd P_;
+	Eigen::VectorXd alpha_;
+	Eigen::VectorXd beta_;
+	Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_;
+	Eigen::SparseMatrix<double> A_;
+	Eigen::SparseMatrix<double> H_;
 	double rho_;
 	int iterations_;
 };

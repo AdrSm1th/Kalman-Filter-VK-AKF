@@ -2,64 +2,105 @@
 #include <cmath>
 #include <stdexcept>
 
-VBAKF::VBAKF(double m0, double P0, double alpha0, double beta0, double Q, double rho, int iterations)
-	: m_(m0), P_(P0), alpha_(alpha0), beta_(beta0), Q_(Q), rho_(rho), iterations_(iterations)
+VBAKF::VBAKF(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
+	const Eigen::VectorXd& alpha0, const Eigen::VectorXd& beta0,
+	const Eigen::DiagonalMatrix<double, Eigen::Dynamic>& Q,
+	const Eigen::SparseMatrix<double>& A, const Eigen::SparseMatrix<double>& H,
+	double rho, int iterations)
+	: m_(m0), P_(P0), alpha_(alpha0), beta_(beta0), Q_(Q), A_(A), H_(H), rho_(rho), iterations_(iterations)
 {
-	if (Q < 0) throw std::invalid_argument("Q must be >= 0");
-	if (P0 < 0) throw std::invalid_argument("P0 must be >= 0");
-	if (alpha0 <= 0) throw std::invalid_argument("alpha0 must be > 0");
-	if (beta0 <= 0) throw std::invalid_argument("beta0 must be > 0");
-	if (rho <= 0 || rho > 1) throw std::invalid_argument("rho must be > 0 and <= 1");
+	if ((Q.diagonal().array() < 0.0).any()) throw std::invalid_argument("Q must be >= 0");
+	if ((P0.diagonal().array() < 0.0).any()) throw std::invalid_argument("P0 must be >= 0");
+	if ((alpha0.array() <= 0.0).any()) throw std::invalid_argument("alpha0 must be > 0");
+	if ((beta0.array() <= 0.0).any()) throw std::invalid_argument("beta0 must be > 0");
+
+	if (rho <= 0.0 || rho > 1.0) throw std::invalid_argument("rho must be > 0 and <= 1");
 	if (iterations < 1) throw std::invalid_argument("iterations count must be >= 1");
+
+	if (P0.rows() != P0.cols()) throw std::invalid_argument("P0 must be square");
+	if (m0.size() != P0.rows()) throw std::invalid_argument("m0 size must match P0");
+	if (A.rows() != A.cols()) throw std::invalid_argument("A must be square");
+	if (A.rows() != m0.size()) throw std::invalid_argument("A size must match m0");
+	if (Q.rows() != m0.size()) throw std::invalid_argument("Q size must match m0");
+
+	if (alpha0.size() != H.rows()) throw std::invalid_argument("alpha0 size must match number of sensors");
+	if (beta0.size() != H.rows()) throw std::invalid_argument("beta0 size must match number of sensors");
 }
 
 VBAKF::VBAKF()
-	: m_(0), P_(0), alpha_(0), beta_(0), Q_(0), rho_(0), iterations_(0)
+	: m_(0), P_(0,0), alpha_(0), beta_(0), Q_(0), A_(0,0), H_(0,0), rho_(0), iterations_(0)
 {
 
 }
 
-void VBAKF::init(double m0, double P0, double alpha0, double beta0, double Q, double rho, int iterations)
+void VBAKF::init(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
+	const Eigen::VectorXd& alpha0, const Eigen::VectorXd& beta0,
+	const Eigen::DiagonalMatrix<double, Eigen::Dynamic>& Q,
+	const Eigen::SparseMatrix<double>& A, const Eigen::SparseMatrix<double>& H,
+	double rho, int iterations)
 {
-	if (Q < 0) throw std::invalid_argument("Q must be >= 0");
-	if (P0 < 0) throw std::invalid_argument("P0 must be >= 0");
-	if (alpha0 <= 0) throw std::invalid_argument("alpha0 must be > 0");
-	if (beta0 <= 0) throw std::invalid_argument("beta0 must be > 0");
-	if (rho <= 0 || rho > 1) throw std::invalid_argument("rho must be > 0 and <= 1");
+	if ((Q.diagonal().array() < 0.0).any()) throw std::invalid_argument("Q must be >= 0");
+	if ((P0.diagonal().array() < 0.0).any()) throw std::invalid_argument("P0 must be >= 0");
+	if ((alpha0.array() <= 0.0).any()) throw std::invalid_argument("alpha0 must be > 0");
+	if ((beta0.array() <= 0.0).any()) throw std::invalid_argument("beta0 must be > 0");
+
+	if (rho <= 0.0 || rho > 1.0) throw std::invalid_argument("rho must be > 0 and <= 1");
 	if (iterations < 1) throw std::invalid_argument("iterations count must be >= 1");
+
+	if (P0.rows() != P0.cols()) throw std::invalid_argument("P0 must be square");
+	if (m0.size() != P0.rows()) throw std::invalid_argument("m0 size must match P0");
+	if (A.rows() != A.cols()) throw std::invalid_argument("A must be square");
+	if (A.rows() != m0.size()) throw std::invalid_argument("A size must match m0");
+	if (Q.rows() != m0.size()) throw std::invalid_argument("Q size must match m0");
+
+	if (alpha0.size() != H.rows()) throw std::invalid_argument("alpha0 size must match number of sensors");
+	if (beta0.size() != H.rows()) throw std::invalid_argument("beta0 size must match number of sensors");
 
 	m_ = m0;
 	P_ = P0;
 	alpha_ = alpha0;
 	beta_ = beta0;
 	Q_ = Q;
+	A_ = A;
+	H_ = H;
 	rho_ = rho;
 	iterations_ = iterations;
 }
 
-void VBAKF::update(double measurement)
+void VBAKF::update(const Eigen::VectorXd& measurement)
 {
-	double m_pred = m_;
-	double P_pred = P_ + Q_;
+	Eigen::VectorXd m_pred = A_ * m_;
+	Eigen::MatrixXd P_pred = A_ * P_ * A_.transpose();
+	P_pred.diagonal() += Q_.diagonal();
 
-	double alpha_pred = rho_ * alpha_;
-	double beta_pred = rho_ * beta_;
-	
-	double alpha_new = alpha_pred + 0.5;
-	double beta_iter = beta_pred;
+	Eigen::VectorXd alpha_pred = alpha_ * rho_;
+	Eigen::VectorXd beta_pred = beta_ * rho_;
 
-	double m_iter = m_pred;
-	double P_iter = P_pred;
+	Eigen::VectorXd alpha_new = alpha_pred.array() + 0.5;
+	Eigen::VectorXd beta_iter = beta_pred;
+
+	Eigen::VectorXd m_iter = m_pred;
+	Eigen::MatrixXd P_iter = P_pred;
+
+
 	for (int i = 0; i < iterations_; i++)
 	{
-		double R_effective = beta_iter / alpha_new;
+		Eigen::VectorXd r_eff_vec = beta_iter.cwiseQuotient(alpha_new);
+		Eigen::VectorXd residual;
+		Eigen::VectorXd residual_iter;
+		residual = measurement - H_ * m_pred;
+		Eigen::MatrixXd S = H_ * P_pred * H_.transpose();
+		S.diagonal() += r_eff_vec;
 
-		double K = P_pred / (P_pred + R_effective);
+		Eigen::MatrixXd K = S.ldlt().solve(H_ * P_pred).transpose();
+		m_iter = m_pred + K * residual;
 
-		m_iter = m_pred + K * (measurement - m_pred);
-		P_iter = (1.0 - K) * P_pred;
+		Eigen::MatrixXd I = Eigen::MatrixXd::Identity(P_pred.rows(), P_pred.cols());
+		P_iter = (I - K * H_) * P_pred;
 
-		beta_iter = beta_pred + 0.5 * (pow(measurement - m_iter, 2) + P_iter);
+		residual_iter = measurement - H_ * m_iter;
+		Eigen::VectorXd HPH_diag = (H_ * P_iter * H_.transpose()).diagonal();
+		beta_iter = beta_pred + 0.5 * (residual_iter.cwiseProduct(residual_iter) + HPH_diag);
 	}
 
 	m_ = m_iter;
@@ -69,26 +110,37 @@ void VBAKF::update(double measurement)
 
 }
 
-double VBAKF::getEffectiveR()
+Eigen::DiagonalMatrix<double, Eigen::Dynamic> VBAKF::getEffectiveR()
 {
-	return beta_ / alpha_;
+	Eigen::VectorXd r_eff_vec = beta_.array() / alpha_.array();
+
+	return Eigen::DiagonalMatrix<double, Eigen::Dynamic>(r_eff_vec);
 }
 
-double VBAKF::getPosteriorMeanR()
+Eigen::VectorXd VBAKF::getPosteriorMeanR()
 {
-	if (alpha_ > 1)
+	Eigen::VectorXd result(beta_.size());
+	for (int i = 0; i < beta_.size(); i++)
 	{
-		return beta_ / (alpha_ - 1);
+		if (alpha_[i] > 1.0)
+		{
+			result[i] = beta_[i] / (alpha_[i] - 1.0);
+		}
+		else
+		{
+			result[i] = beta_[i] / alpha_[i];
+		}
 	}
-	return beta_ / alpha_;
+
+	return result;
 }
 
-double VBAKF::getM()
+Eigen::VectorXd VBAKF::getM()
 {
 	return m_;
 }
 
-double VBAKF::getP()
+Eigen::MatrixXd VBAKF::getP()
 {
 	return P_;
 }

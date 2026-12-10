@@ -58,49 +58,64 @@ int main() {
 			kf_data << step << "," << zone << "," << samples[step].trueTemperature[zone] << "," << samples[step].measurement[zone] << "," << kf_m[step][zone] << "\n";
 		}
 	}
+	kf_data.close();
+
+
 
 	//VBAKF
-	//double alpha0 = 1.0;
-	//double beta0 = 1.0;
-	//double rho = 0.98;
-	//int iterations = 3;
-	//
-	//std::vector<double> vbakf_m, vbakf_P, vbakf_Reff;
-	//vbakf_m.reserve(config.sampleCount);
-	//vbakf_P.reserve(config.sampleCount);
-	//vbakf_Reff.reserve(config.sampleCount);
+	int d = temperatureModel.getH().rows();
 
-	//VBAKF VBA_KF(m0, P0, alpha0, beta0, Q, rho, iterations);
+	Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(d);
+	Eigen::VectorXd beta0 = Eigen::VectorXd::Ones(d);
 
-	//for (const Sample& sample : samples)
-	//{
-	//	VBA_KF.update(sample.measurement);
-	//	vbakf_m.push_back(VBA_KF.getM());
-	//	vbakf_P.push_back(VBA_KF.getP());
-	//	vbakf_Reff.push_back(VBA_KF.getEffectiveR());
+	Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_mat(n);
+	Q_mat.diagonal().setConstant(Q);
 
-	//}
+	double rho = 0.98;
+	int iterations = 3;
 
-	//Создание единого csv
-	//std::ofstream data("data.csv");
-	//if (!data.is_open()) {
-	//	std::cerr << "Ошибка открытия файла\n";
-	//	return 1;
-	//}
+	VBAKF VBA_KF(m0, P0, alpha0, beta0, Q_mat,
+		temperatureModel.getA(), temperatureModel.getH(),
+		rho, iterations);
 
-	//for (int i = 0; i < config.sampleCount; i++)
-	//{
-	//	data << samples[i].step << "," << samples[i].trueTemperature << "," << samples[i].measurement << "," << samples[i].trueR 
-	//		<< kf_m[i] << "," << kf_P[i] 
-	//		<< vbakf_m[i] << "," << vbakf_P[i] << "," << vbakf_Reff[i] << "\n";
-	//}
-	//data.close();
+	std::vector<Eigen::VectorXd> vbakf_m;
+	std::vector<Eigen::MatrixXd> vbakf_P;
+	std::vector<Eigen::VectorXd> vbakf_Reff;
 
+	vbakf_m.reserve(config.sampleCount);
+	vbakf_P.reserve(config.sampleCount);
+	vbakf_Reff.reserve(config.sampleCount);
 
-	//double err_kf = ARMSE<KalmanFilter>(true);
-	//double err_vbakf = ARMSE<VBAKF>(true);
-	//double err_nofilter = ARMSE<VBAKF>(false);
-	//std::cout << err_kf << "\n" << err_vbakf << "\n" << err_nofilter << std::endl;
+	for (const Sample& sample : samples)
+	{
+		VBA_KF.update(sample.measurement);
+		vbakf_m.push_back(VBA_KF.getM());
+		vbakf_P.push_back(VBA_KF.getP());
+		vbakf_Reff.push_back(VBA_KF.getEffectiveR().diagonal());
+	}
 
+	std::ofstream vbakf_data("vbakf_results.csv");
+	if (!vbakf_data.is_open()) {
+		std::cerr << "Ошибка открытия файла vbakf_results.csv\n";
+		return 1;
+	}
+
+	vbakf_data << "step,zone,true_temp,measurement,vbakf_m,vbakf_R\n";
+
+	for (int step = 0; step < config.sampleCount; step++) {
+		for (int zone = 0; zone < n; zone++) {
+			// Проверка на всякий случай: если количество датчиков (d) меньше, чем зон (n)
+			double meas_val = (zone < samples[step].measurement.size()) ? samples[step].measurement[zone] : 0.0;
+			double vbakf_r_val = (zone < vbakf_Reff[step].size()) ? vbakf_Reff[step][zone] : 0.0;
+
+			vbakf_data << step << ","
+				<< zone << ","
+				<< samples[step].trueTemperature[zone] << ","
+				<< meas_val << ","
+				<< vbakf_m[step][zone] << ","
+				<< vbakf_r_val << "\n";
+		}
+	}
+	vbakf_data.close();
 
 }
