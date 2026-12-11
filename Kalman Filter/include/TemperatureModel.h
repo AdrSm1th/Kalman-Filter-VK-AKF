@@ -1,12 +1,15 @@
 #pragma once
 #include <Eigen\Dense>
 #include <Eigen\Sparse>
+#include <vector>
 
+#include "ModelIdentification.h"
+#include "Measurement.h"
 
 class TemperatureModel
 {
 public:
-	TemperatureModel(const char* filename);
+	TemperatureModel(const char* filename, bool test = true, std::vector<Measurement> *measurements = nullptr);
 
 	//double getHeatFlow(int i, int j);
 
@@ -14,15 +17,15 @@ public:
 
 	//void setCurrentTemperature(const Eigen::VectorXd &vec);
 
-	Eigen::SparseMatrix<double> getA();
-	Eigen::SparseMatrix<double> getH();
-	Eigen::MatrixXd getB();
+	const Eigen::SparseMatrix<double> &getA();
+	const Eigen::SparseMatrix<double> &getH();
+	const Eigen::MatrixXd &getB();
 
 private:
 	//Eigen::VectorXd temperature_;
 	int nX_;
 	int nY_;
-	double a_;
+	ModelParameters params_;
 	double delta_t_;
 	int neighboursCount(int i, int j) const;
 	Eigen::SparseMatrix<double> A_;

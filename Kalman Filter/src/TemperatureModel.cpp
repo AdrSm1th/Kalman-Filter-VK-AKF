@@ -3,7 +3,7 @@
 #include <vector>
 #include <fstream>
 
-TemperatureModel::TemperatureModel(const char* filename)
+TemperatureModel::TemperatureModel(const char* filename, bool test, std::vector<Measurement> *measurements)
 {
 	std::ifstream data(filename);
 	if (!data.is_open())
@@ -12,26 +12,31 @@ TemperatureModel::TemperatureModel(const char* filename)
 	}
 
 	int nB = 0;
-	data >> nX_ >> nY_ >> nB >> a_ >> delta_t_;
+	Eigen::MatrixXd b;
 
+	if (test) {
+		data >> nX_ >> nY_ >> nB >> params_.a >> delta_t_;
+		b.setZero(nX_ * nY_, nB);
 
-	//temperature_.resize(nX_ * nY_);
-	//for (int i = 0; i < nX_ * nY_; i++)
-	//{
-	//	data >> temperature_[i];
-	//}
-	build_A();
-
-	Eigen::MatrixXd b = Eigen::MatrixXd::Zero(nX_ * nY_, nB);
-	for (int j = 0; j < nB; j++)
-	{
-		for (int i = 0; i < nX_ * nY_; i++) 
+		for (int j = 0; j < nB; j++)
 		{
-			double bij = 0;
-			data >> bij;
-			b(i, j) = bij;
+			for (int i = 0; i < nX_ * nY_; i++)
+			{
+				double bij = 0;
+				data >> bij;
+				b(i, j) = bij;
+			}
 		}
 	}
+	else {
+		int heatZone = 0;
+		data >> nX_ >> nY_ >> nB >> delta_t_ >> heatZone;
+		b.setZero(nX_ * nY_, nB);
+		params_.identifyModel(*measurements, nX_, nY_, heatZone, 40);
+		b(heatZone, 0) = params_.b;
+	}
+
+	build_A();
 	build_B(b);
 
 	int d = 0;
@@ -51,39 +56,6 @@ TemperatureModel::TemperatureModel(const char* filename)
 	}
 	H_.setFromTriplets(triplets.begin(), triplets.end());
 }
-
-//double TemperatureModel::getHeatFlow(int i, int j)
-//{
-//	int nn = 0;
-//
-//	double result = 0.0;
-//
-//	if (i > 0)
-//	{
-//		nn++;
-//		result += temperature_[(i - 1) * nY_ + j];
-//	}
-//	if (i < nX_ - 1)
-//	{
-//		nn++;
-//		result += temperature_[(i + 1) * nY_ + j];
-//	}
-//	if (j > 0)
-//	{
-//		nn++;
-//		result += temperature_[i * nY_ + j - 1];
-//	}
-//	if (j < nY_ - 1)
-//	{
-//		nn++;
-//		result += temperature_[i * nY_ + j + 1];
-//	}
-//
-//	result *= a_;
-//	result += -a_ * nn * temperature_[i * nY_ + j];
-//
-//	return result;
-//}
 
 int TemperatureModel::neighboursCount(int i, int j) const
 {
@@ -112,7 +84,7 @@ int TemperatureModel::neighboursCount(int i, int j) const
 void TemperatureModel::build_A()
 {
 	int n = nX_ * nY_;
-	double adt = a_ * delta_t_;
+	double adt = params_.a * delta_t_;
 
 	A_.resize(n, n);
 
@@ -166,17 +138,17 @@ int TemperatureModel::getN()
 //	temperature_ = vec;
 //}
 
-Eigen::SparseMatrix<double> TemperatureModel::getA()
+const Eigen::SparseMatrix<double> &TemperatureModel::getA()
 {
 	return A_;
 }
 
-Eigen::MatrixXd TemperatureModel::getB()
+const Eigen::MatrixXd &TemperatureModel::getB()
 {
 	return B_;
 }
 
-Eigen::SparseMatrix<double> TemperatureModel::getH()
+const Eigen::SparseMatrix<double> &TemperatureModel::getH()
 {
 	return H_;
 }

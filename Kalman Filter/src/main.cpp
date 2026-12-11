@@ -3,6 +3,8 @@
 #include "VBAKF.h"
 #include "ARMSE.h"
 #include "TemperatureModel.h"
+#include "DataLoader.h"
+#include "ModelIdentification.h"
 
 #include <vector>
 #include <fstream>
@@ -12,147 +14,230 @@
 #include <locale.h>
 
 int main() {
-	std::setlocale(0, "");
+	setlocale(LC_ALL, "Russian");
+	setlocale(LC_NUMERIC, "C");
 
-	//Генерация истинной температуры, данных датчика и дисперсии шума
-	GeneratorConfig config;
-	TemperatureModel temperatureModel("data/in.txt");
+	bool test = false;
 
-	std::vector<Sample> samples = gen_samples(config, temperatureModel);
+	if (test) {
+		//Генерация истинной температуры, данных датчика и дисперсии шума
+		TemperatureModel temperatureModel("data/in.txt");
+		int n = temperatureModel.getN();
+		GeneratorConfig config;
+		std::vector<Sample> samples = gen_samples(config, temperatureModel);
 
-	int n = temperatureModel.getA().rows();
+		//Обычный Фильтр Калмана
+		Eigen::VectorXd m0 = Eigen::VectorXd::Constant(
+			n, config.initialTemperature
+		);
+		Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(n, n);
+		double Q = config.Q;
+		Eigen::VectorXd R = samples[0].trueR;
 
-	std::cout << "n: " << n << '\n';
-	std::cout << "samples: " << samples.size() << '\n';
-	std::cout << "sampleCount: " << config.sampleCount << '\n';
-	std::cout << "A: " << temperatureModel.getA().rows()
-		<< "x" << temperatureModel.getA().cols() << '\n';
+		std::vector<Eigen::VectorXd> kf_m;
+		std::vector<Eigen::MatrixXd> kf_P;
+		kf_m.reserve(config.sampleCount);
+		//kf_P.reserve(config.sampleCount);
 
-	//Обычный Фильтр Калмана
-	Eigen::VectorXd m0 = Eigen::VectorXd::Constant(
-		n, config.initialTemperature
-	);
-	Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(n, n);
-	double Q = config.Q;
-	Eigen::VectorXd R = samples[0].trueR;
+		KalmanFilter KF(m0, P0, Q, R,
+			temperatureModel.getA(),
+			temperatureModel.getB(),
+			temperatureModel.getH());
 
-	std::vector<Eigen::VectorXd> kf_m;
-	std::vector<Eigen::MatrixXd> kf_P;
-	kf_m.reserve(config.sampleCount);
-	//kf_P.reserve(config.sampleCount);
-
-	KalmanFilter KF(m0, P0, Q, samples[0].trueR,
-		temperatureModel.getA(),
-		temperatureModel.getB(),
-		temperatureModel.getH());
-
-	for (const Sample& sample : samples)
-	{
-		KF.update(sample.measurement, config.u);
-		kf_m.push_back(KF.getM());
-		//kf_P.push_back(KF.getP());
-	}
-
-	std::ofstream kf_data("kf_data.csv");
-	if (!kf_data.is_open()) {
-		std::cerr << "Ошибка открытия файла\n";
-		return 1;
-	}
-
-	for (int step = 0; step < config.sampleCount; step++) {
-		for (int zone = 0; zone < n; zone++) {
-			kf_data << step << "," << zone << "," << samples[step].trueTemperature[zone] << "," << samples[step].measurement[zone] << "," << kf_m[step][zone] << "\n";
-		}
-	}
-	kf_data.close();
-
-	//VBAKF
-	int d = temperatureModel.getH().rows();
-
-	Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(d);
-	Eigen::VectorXd beta0 = Eigen::VectorXd::Ones(d);
-
-	Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_mat(n);
-	Q_mat.diagonal().setConstant(Q);
-
-	double rho = 0.98;
-	int iterations = 3;
-
-	VBAKF VBA_KF(m0, P0, alpha0, beta0, Q_mat,
-		temperatureModel.getA(),
-		temperatureModel.getB(),
-		temperatureModel.getH(),
-		rho, iterations);
-
-	std::vector<Eigen::VectorXd> vbakf_m;
-	std::vector<Eigen::MatrixXd> vbakf_P;
-	std::vector<Eigen::VectorXd> vbakf_Reff;
-
-	vbakf_m.reserve(config.sampleCount);
-	vbakf_P.reserve(config.sampleCount);
-	vbakf_Reff.reserve(config.sampleCount);
-
-	for (const Sample& sample : samples)
-	{
-		VBA_KF.update(sample.measurement, config.u);
-		vbakf_m.push_back(VBA_KF.getM());
-		vbakf_P.push_back(VBA_KF.getP());
-		vbakf_Reff.push_back(VBA_KF.getEffectiveR().diagonal());
-	}
-
-	std::ofstream vbakf_data("vbakf_results.csv");
-	if (!vbakf_data.is_open()) {
-		std::cerr << "Ошибка открытия файла vbakf_results.csv\n";
-		return 1;
-	}
-
-	vbakf_data << "step,zone,true_temp,measurement,vbakf_m,vbakf_R\n";
-
-	for (int step = 0; step < config.sampleCount; step++) {
-		for (int zone = 0; zone < n; zone++) {
-			// Проверка на всякий случай: если количество датчиков (d) меньше, чем зон (n)
-			double meas_val = (zone < samples[step].measurement.size()) ? samples[step].measurement[zone] : 0.0;
-			double vbakf_r_val = (zone < vbakf_Reff[step].size()) ? vbakf_Reff[step][zone] : 0.0;
-
-			vbakf_data << step << ","
-				<< zone << ","
-				<< samples[step].trueTemperature[zone] << ","
-				<< meas_val << ","
-				<< vbakf_m[step][zone] << ","
-				<< vbakf_r_val << "\n";
-		}
-	}
-	vbakf_data.close();
-
-
-	std::cout << "\nЗапуск расчета ARMSE (100 экспериментов)... Пожалуйста, подождите.\n";
-
-	// Считаем ошибки для обоих фильтров
-	Eigen::VectorXd armse_kf = ARMSE<KalmanFilter>(true);
-	Eigen::VectorXd armse_vbakf = ARMSE<VBAKF>(true);
-
-	// Опционально: считаем ошибку без фильтра (только по датчикам)
-	 Eigen::VectorXd armse_raw = ARMSE<VBAKF>(false); 
-
-	// Сохраняем в CSV
-	std::ofstream armse_file("armse_results.csv");
-	if (armse_file.is_open())
-	{
-		armse_file << "zone,kf_armse,vbakf_armse,not_filtered\n";
-
-		for (int i = 0; i < armse_kf.size(); ++i)
+		for (const Sample &sample : samples)
 		{
-			armse_file << i << ","
-				<< armse_kf[i] << ","
-				<< armse_vbakf[i] << ","
-				<< armse_raw[i] << "\n";
+			KF.update(sample.measurement, config.u);
+			kf_m.push_back(KF.getM());
+			//kf_P.push_back(KF.getP());
 		}
 
-		armse_file.close();
-		std::cout << "Результаты ARMSE успешно сохранены в 'armse_results.csv'\n";
+		std::ofstream kf_data("kf_data.csv");
+		if (!kf_data.is_open()) {
+			std::cerr << "Ошибка открытия файла\n";
+			return 1;
+		}
+
+		for (int step = 0; step < config.sampleCount; step++) {
+			for (int zone = 0; zone < n; zone++) {
+				kf_data << step << "," << zone << "," << samples[step].trueTemperature[zone] << "," << samples[step].measurement[zone] << "," << kf_m[step][zone] << "\n";
+			}
+		}
+		kf_data.close();
+
+		//VBAKF
+		int d = temperatureModel.getH().rows();
+
+		Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(d);
+		Eigen::VectorXd beta0 = Eigen::VectorXd::Ones(d);
+
+		Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_mat(n);
+		Q_mat.diagonal().setConstant(Q);
+
+		double rho = 0.98;
+		int iterations = 3;
+
+		VBAKF VBA_KF(m0, P0, alpha0, beta0, Q_mat,
+			temperatureModel.getA(),
+			temperatureModel.getB(),
+			temperatureModel.getH(),
+			rho, iterations);
+
+		std::vector<Eigen::VectorXd> vbakf_m;
+		std::vector<Eigen::MatrixXd> vbakf_P;
+		std::vector<Eigen::VectorXd> vbakf_Reff;
+
+		vbakf_m.reserve(config.sampleCount);
+		vbakf_P.reserve(config.sampleCount);
+		vbakf_Reff.reserve(config.sampleCount);
+
+		for (const Sample &sample : samples)
+		{
+			VBA_KF.update(sample.measurement, config.u);
+			vbakf_m.push_back(VBA_KF.getM());
+			vbakf_P.push_back(VBA_KF.getP());
+			vbakf_Reff.push_back(VBA_KF.getEffectiveR().diagonal());
+		}
+
+		std::ofstream vbakf_data("vbakf_results.csv");
+		if (!vbakf_data.is_open()) {
+			std::cerr << "Ошибка открытия файла vbakf_results.csv\n";
+			return 1;
+		}
+
+		vbakf_data << "step,zone,true_temp,measurement,vbakf_m,vbakf_R\n";
+
+		for (int step = 0; step < config.sampleCount; step++) {
+			for (int zone = 0; zone < n; zone++) {
+				// Проверка на всякий случай: если количество датчиков (d) меньше, чем зон (n)
+				double meas_val = (zone < samples[step].measurement.size()) ? samples[step].measurement[zone] : 0.0;
+				double vbakf_r_val = (zone < vbakf_Reff[step].size()) ? vbakf_Reff[step][zone] : 0.0;
+
+				vbakf_data << step << ","
+					<< zone << ","
+					<< samples[step].trueTemperature[zone] << ","
+					<< meas_val << ","
+					<< vbakf_m[step][zone] << ","
+					<< vbakf_r_val << "\n";
+			}
+		}
+		vbakf_data.close();
+
+
+		std::cout << "\nЗапуск расчета ARMSE (100 экспериментов)... Пожалуйста, подождите.\n";
+
+		// Считаем ошибки для обоих фильтров
+		Eigen::VectorXd armse_kf = ARMSE<KalmanFilter>(true);
+		Eigen::VectorXd armse_vbakf = ARMSE<VBAKF>(true);
+
+		// Опционально: считаем ошибку без фильтра (только по датчикам)
+		Eigen::VectorXd armse_raw = ARMSE<VBAKF>(false);
+
+		// Сохраняем в CSV
+		std::ofstream armse_file("armse_results.csv");
+		if (armse_file.is_open())
+		{
+			armse_file << "zone,kf_armse,vbakf_armse,not_filtered\n";
+
+			for (int i = 0; i < armse_kf.size(); ++i)
+			{
+				armse_file << i << ","
+					<< armse_kf[i] << ","
+					<< armse_vbakf[i] << ","
+					<< armse_raw[i] << "\n";
+			}
+
+			armse_file.close();
+			std::cout << "Результаты ARMSE успешно сохранены в 'armse_results.csv'\n";
+		}
+		else
+		{
+			std::cerr << "Ошибка: Не удалось открыть 'armse_results.csv' для записи.\n";
+		}
 	}
-	else
+	else 
 	{
-		std::cerr << "Ошибка: Не удалось открыть 'armse_results.csv' для записи.\n";
+		auto measurements = loadMeasurements(
+			"data/position_19.csv", 20, 1
+		);
+
+		std::ofstream kf_data("kf_data.csv");
+		if (!kf_data.is_open()) {
+			std::cerr << "Ошибка открытия файла\n";
+			return 1;
+		}
+
+		std::ofstream vbakf_data("vbakf_results.csv");
+		if (!vbakf_data.is_open()) {
+			std::cerr << "Ошибка открытия файла vbakf_results.csv\n";
+			return 1;
+		}
+
+		TemperatureModel temperatureModel("data/in.txt", false, &measurements);
+		int n = temperatureModel.getN();
+
+		Eigen::MatrixXd P0 =
+			Eigen::MatrixXd::Identity(n, n) * 0.0001;
+
+		double Q = 0.0002;
+
+		int d = temperatureModel.getH().rows();
+
+		Eigen::VectorXd R =
+			Eigen::VectorXd::Constant(d, 0.0001);
+
+		Eigen::VectorXd alpha0 =
+			Eigen::VectorXd::Ones(d);
+
+		Eigen::VectorXd beta0 =
+			alpha0.cwiseProduct(R);
+
+		Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_mat(n);
+		Q_mat.diagonal().setConstant(Q);
+
+		double rho = 0.98;
+		int iterations = 3;
+
+		KalmanFilter KF(measurements[0].y, P0, Q, R,
+			temperatureModel.getA(),
+			temperatureModel.getB(),
+			temperatureModel.getH());
+
+
+		VBAKF VBA_KF(measurements[0].y, P0, alpha0, beta0, Q_mat,
+			temperatureModel.getA(),
+			temperatureModel.getB(),
+			temperatureModel.getH(),
+			rho, iterations);
+
+		for (int k = 1; k < measurements.size(); k++)
+		{
+			const auto &measurement = measurements[k];
+
+			KF.update(measurement.y, measurement.u);
+			VBA_KF.update(measurement.y, measurement.u);
+
+			Eigen::VectorXd kf_m = KF.getM();
+			Eigen::VectorXd vbakf_m = VBA_KF.getM();
+			Eigen::VectorXd vbakf_R =
+				VBA_KF.getEffectiveR().diagonal();
+
+			for (int i = 0; i < n; i++)
+			{
+				kf_data << k << ","
+					<< measurement.time << ","
+					<< i << ","
+					<< measurement.y(i) << ","
+					<< kf_m(i) << ","
+					<< measurement.u(0) << "\n";
+
+				vbakf_data << k << ","
+					<< measurement.time << ","
+					<< i << ","
+					<< measurement.y(i) << ","
+					<< vbakf_m(i) << ","
+					<< vbakf_R(i) << ","
+					<< measurement.u(0) << "\n";
+			}
+		}
 	}
 }
