@@ -18,6 +18,7 @@ Eigen::VectorXd ARMSE(bool isFiltered)
 	TemperatureModel model("data/in.txt");
 
 	auto A = model.getA();
+	auto B = model.getB();
 	auto H = model.getH();
 
 	int zones = A.rows();
@@ -53,18 +54,18 @@ Eigen::VectorXd ARMSE(bool isFiltered)
 
 		if constexpr (std::is_same_v<Filter, KalmanFilter>)
 		{
-			filter.init(m0, P0, config.Q, R, A, H);
+			filter.init(m0, P0, config.Q, R, A, B, H);
 		}
 		else if constexpr (std::is_same_v<Filter, VBAKF>)
 		{
-			filter.init(m0, P0, alpha0, beta0, Q, A, H, rho, iterations);
+			filter.init(m0, P0, alpha0, beta0, Q, A, B, H, rho, iterations);
 		}
 
 		for (int i = 0; i < config.sampleCount; i++)
 		{
 			if (isFiltered)
 			{
-				filter.update(samples[i].measurement);
+				filter.update(samples[i].measurement, config.u);
 				RMSE[i].array() += (samples[i].trueTemperature - filter.getM()).array() * (samples[i].trueTemperature - filter.getM()).array();
 			}
 			else

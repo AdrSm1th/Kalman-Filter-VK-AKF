@@ -9,8 +9,11 @@
 #include <iostream>
 #include <Eigen/Sparse>
 #include <Eigen/Dense>
+#include <locale.h>
 
 int main() {
+	std::setlocale(0, "");
+
 	//Генерация истинной температуры, данных датчика и дисперсии шума
 	GeneratorConfig config;
 	TemperatureModel temperatureModel("data/in.txt");
@@ -38,11 +41,14 @@ int main() {
 	kf_m.reserve(config.sampleCount);
 	//kf_P.reserve(config.sampleCount);
 
-	KalmanFilter KF(m0, P0, Q, samples[0].trueR, temperatureModel.getA(), temperatureModel.getH());
+	KalmanFilter KF(m0, P0, Q, samples[0].trueR,
+		temperatureModel.getA(),
+		temperatureModel.getB(),
+		temperatureModel.getH());
 
 	for (const Sample& sample : samples)
 	{
-		KF.update(sample.measurement);
+		KF.update(sample.measurement, config.u);
 		kf_m.push_back(KF.getM());
 		//kf_P.push_back(KF.getP());
 	}
@@ -60,8 +66,6 @@ int main() {
 	}
 	kf_data.close();
 
-
-
 	//VBAKF
 	int d = temperatureModel.getH().rows();
 
@@ -75,7 +79,9 @@ int main() {
 	int iterations = 3;
 
 	VBAKF VBA_KF(m0, P0, alpha0, beta0, Q_mat,
-		temperatureModel.getA(), temperatureModel.getH(),
+		temperatureModel.getA(),
+		temperatureModel.getB(),
+		temperatureModel.getH(),
 		rho, iterations);
 
 	std::vector<Eigen::VectorXd> vbakf_m;
@@ -88,7 +94,7 @@ int main() {
 
 	for (const Sample& sample : samples)
 	{
-		VBA_KF.update(sample.measurement);
+		VBA_KF.update(sample.measurement, config.u);
 		vbakf_m.push_back(VBA_KF.getM());
 		vbakf_P.push_back(VBA_KF.getP());
 		vbakf_Reff.push_back(VBA_KF.getEffectiveR().diagonal());

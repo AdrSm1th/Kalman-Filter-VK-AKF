@@ -3,8 +3,10 @@
 #include <Eigen/Sparse>
 #include <Eigen/Dense>
 
-KalmanFilter::KalmanFilter(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q, const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A, const Eigen::SparseMatrix<double> &H)
-	: m_(m0), P_(P0), R_(R), A_(A), H_(H)
+KalmanFilter::KalmanFilter(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q,
+	const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A,
+	const Eigen::MatrixXd &B, const Eigen::SparseMatrix<double> &H)
+	: m_(m0), P_(P0), R_(R), A_(A), B_(B), H_(H)
 {
 	Q_.resize(A.rows());
 	Q_.diagonal().setConstant(Q);
@@ -16,20 +18,23 @@ KalmanFilter::KalmanFilter()
 
 }
 
-void KalmanFilter::init(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q, const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A, const Eigen::SparseMatrix<double> &H)
+void KalmanFilter::init(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q,
+	const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A,
+	const Eigen::MatrixXd &B, const Eigen::SparseMatrix<double> &H)
 {
 	m_ = m0;
 	P_ = P0;
 	A_ = A;
+	B_ = B;
 	H_ = H;
 	Q_.resize(A.rows());
 	Q_.diagonal().setConstant(Q);
 	R_ = R;
 }
 
-void KalmanFilter::update(const Eigen::VectorXd &measurement)
+void KalmanFilter::update(const Eigen::VectorXd &measurement, const Eigen::VectorXd &u)
 {
-	m_ = A_ * m_;
+	m_ = A_ * m_ + B_ * u;
 
 	Eigen::MatrixXd P = A_ * P_ * A_.transpose();
 
@@ -45,6 +50,11 @@ void KalmanFilter::update(const Eigen::VectorXd &measurement)
 	m_ = m_ + K * e;
 	Eigen::MatrixXd I = Eigen::MatrixXd::Identity(A_.rows(), A_.cols());
 	P_ = (I - K * H_) * P;
+}
+
+void KalmanFilter::update(const Eigen::VectorXd &measurement) 
+{
+	update(measurement, Eigen::VectorXd::Zero(B_.cols()));
 }
 
 Eigen::VectorXd KalmanFilter::getM() const noexcept { return m_; }

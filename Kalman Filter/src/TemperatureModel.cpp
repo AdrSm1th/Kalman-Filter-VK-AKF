@@ -10,7 +10,10 @@ TemperatureModel::TemperatureModel(const char* filename)
 	{
 		throw std::runtime_error("Cannot open model file");
 	}
-	data >> nX_ >> nY_ >> a_ >> delta_t_;
+
+	int nB = 0;
+	data >> nX_ >> nY_ >> nB >> a_ >> delta_t_;
+
 
 	//temperature_.resize(nX_ * nY_);
 	//for (int i = 0; i < nX_ * nY_; i++)
@@ -18,6 +21,18 @@ TemperatureModel::TemperatureModel(const char* filename)
 	//	data >> temperature_[i];
 	//}
 	build_A();
+
+	Eigen::MatrixXd b = Eigen::MatrixXd::Zero(nX_ * nY_, nB);
+	for (int j = 0; j < nB; j++)
+	{
+		for (int i = 0; i < nX_ * nY_; i++) 
+		{
+			double bij = 0;
+			data >> bij;
+			b(i, j) = bij;
+		}
+	}
+	build_B(b);
 
 	int d = 0;
 	data >> d;
@@ -133,6 +148,14 @@ void TemperatureModel::build_A()
 	A_.setFromTriplets(triplets.begin(), triplets.end());
 }
 
+void TemperatureModel::build_B(const Eigen::MatrixXd &b)
+{
+	if (b.rows() != nX_ * nY_)
+		throw std::invalid_argument("Invalid B size");
+
+	B_ = b * delta_t_;
+}
+
 int TemperatureModel::getN()
 {
 	return nX_ * nY_;
@@ -146,6 +169,11 @@ int TemperatureModel::getN()
 Eigen::SparseMatrix<double> TemperatureModel::getA()
 {
 	return A_;
+}
+
+Eigen::MatrixXd TemperatureModel::getB()
+{
+	return B_;
 }
 
 Eigen::SparseMatrix<double> TemperatureModel::getH()

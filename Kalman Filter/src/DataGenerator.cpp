@@ -52,7 +52,7 @@ std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel 
 
 	for (int i = 0; i < config.sampleCount; i++) {
 
-		sample.trueTemperature = model.getA() * sample.trueTemperature;
+		sample.trueTemperature = model.getA() * sample.trueTemperature + model.getB() * config.u;
 
 		for (int i = 0; i < n; i++)
 		{

@@ -25,7 +25,7 @@ struct GeneratorConfig {
    double Q = 0.01;
 
    double lowR = 0.2;
-   double highR = 1.0;
+   double highR = 50.0;
 
    int jumpStart = 100;
    int jumpEnd = 200;
@@ -33,6 +33,8 @@ struct GeneratorConfig {
    int seed = 42;
 
    double period = 100.0;
+
+   Eigen::VectorXd u{ {1.0, 1.0} };
 
    NoiseType scenario = NoiseType::Jump;
 };

@@ -7,9 +7,10 @@
 VBAKF::VBAKF(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
 	const Eigen::VectorXd& alpha0, const Eigen::VectorXd& beta0,
 	const Eigen::DiagonalMatrix<double, Eigen::Dynamic>& Q,
-	const Eigen::SparseMatrix<double>& A, const Eigen::SparseMatrix<double>& H,
+	const Eigen::SparseMatrix<double>& A, const Eigen::MatrixXd &B,
+	const Eigen::SparseMatrix<double>& H,
 	double rho, int iterations)
-	: m_(m0), P_(P0), alpha_(alpha0), beta_(beta0), Q_(Q), A_(A), H_(H), rho_(rho), iterations_(iterations)
+	: m_(m0), P_(P0), alpha_(alpha0), beta_(beta0), Q_(Q), A_(A), B_(B), H_(H), rho_(rho), iterations_(iterations)
 {
 	if ((Q.diagonal().array() < 0.0).any()) throw std::invalid_argument("Q must be >= 0");
 	if ((P0.diagonal().array() < 0.0).any()) throw std::invalid_argument("P0 must be >= 0");
@@ -38,7 +39,8 @@ VBAKF::VBAKF()
 void VBAKF::init(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
 	const Eigen::VectorXd& alpha0, const Eigen::VectorXd& beta0,
 	const Eigen::DiagonalMatrix<double, Eigen::Dynamic>& Q,
-	const Eigen::SparseMatrix<double>& A, const Eigen::SparseMatrix<double>& H,
+	const Eigen::SparseMatrix<double>& A, const Eigen::MatrixXd &B,
+	const Eigen::SparseMatrix<double>& H,
 	double rho, int iterations)
 {
 	if ((Q.diagonal().array() < 0.0).any()) throw std::invalid_argument("Q must be >= 0");
@@ -64,14 +66,15 @@ void VBAKF::init(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
 	beta_ = beta0;
 	Q_ = Q;
 	A_ = A;
+	B_ = B;
 	H_ = H;
 	rho_ = rho;
 	iterations_ = iterations;
 }
 
-void VBAKF::update(const Eigen::VectorXd& measurement)
+void VBAKF::update(const Eigen::VectorXd& measurement, const Eigen::VectorXd &u)
 {
-	Eigen::VectorXd m_pred = A_ * m_;
+	Eigen::VectorXd m_pred = A_ * m_ + B_ * u;
 	Eigen::MatrixXd P_pred = A_ * P_ * A_.transpose();
 	P_pred.diagonal() += Q_.diagonal();
 
@@ -109,7 +112,11 @@ void VBAKF::update(const Eigen::VectorXd& measurement)
 	P_ = P_iter;
 	alpha_ = alpha_new;
 	beta_ = beta_iter;
+}
 
+void VBAKF::update(const Eigen::VectorXd &measurement)
+{
+	update(measurement, Eigen::VectorXd::Zero(B_.cols()));
 }
 
 Eigen::DiagonalMatrix<double, Eigen::Dynamic> VBAKF::getEffectiveR()
