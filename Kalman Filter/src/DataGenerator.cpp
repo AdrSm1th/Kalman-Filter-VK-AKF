@@ -49,6 +49,15 @@ std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel 
 		0.0, 1.0
 	);
 
+	std::exponential_distribution<double> exponentialNoise(1.0);
+
+	std::student_t_distribution<double> studentNoise(
+		config.studentNu
+	);
+
+	std::bernoulli_distribution outlier(
+		config.outlierProbability
+	);
 
 	Sample sample;
 
@@ -74,9 +83,49 @@ std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel 
 
 		sample.measurement = model.getH() * sample.trueTemperature;
 
-		for (int i = 0; i < n; i++)
+		for (int j = 0; j < d; j++)
 		{
-			sample.measurement[i] += measurementNoise(gen) * std::sqrt(sample.trueR[i]);
+			double R = sample.trueR[j];
+			double noise = 0.0;
+
+			switch (config.distribution)
+			{
+			case NoiseDistribution::Gaussian:
+				noise = measurementNoise(gen) * std::sqrt(R);
+				break;
+
+			case NoiseDistribution::Laplace: {
+				double e1 = exponentialNoise(gen);
+				double e2 = exponentialNoise(gen);
+
+				noise = (e1 - e2) * std::sqrt(R / 2.0);
+				break;
+			}
+
+			case NoiseDistribution::Student:
+				noise = studentNoise(gen) *
+					std::sqrt(R * (config.studentNu - 2.0)
+						/ config.studentNu);
+				break;
+
+			case NoiseDistribution::Outliers: {
+				double p = config.outlierProbability;
+				double c = config.outlierScale;
+
+				double scale = std::sqrt(
+					R / (1.0 - p + p * c * c)
+				);
+
+				noise = measurementNoise(gen) * scale;
+
+				if (outlier(gen))
+					noise *= c;
+
+				break;
+			}
+			}
+
+			sample.measurement[j] += noise;
 		}
 
 		sample.step = i + 1;

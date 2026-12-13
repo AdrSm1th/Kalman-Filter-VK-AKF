@@ -19,14 +19,21 @@ enum class NoiseType {
    Sinusoidal
 };
 
+enum class NoiseDistribution {
+   Gaussian,
+   Laplace,
+   Student,
+   Outliers
+};
+
 struct GeneratorConfig {
    int sampleCount = 300;
 
    double initialTemperature = 22.0;
    double Q = 0.01;
 
-   double lowR = 0.2;
-   double highR = 50;
+   double lowR = 5;
+   double highR = 101;
 
    int jumpStart = 100;
    int jumpEnd = 200;
@@ -35,7 +42,15 @@ struct GeneratorConfig {
 
    double period = 100.0;
 
-   NoiseType scenario = NoiseType::Jump;
+   NoiseDistribution distribution = NoiseDistribution::Outliers;
+
+   double studentNu = 3;
+
+   // Параметры выбросов
+   double outlierProbability = 0.05;
+   double outlierScale = 50.0;
+
+   NoiseType scenario = NoiseType::Constant;
 
    double u1(int step) const;
    double u2(int step) const;

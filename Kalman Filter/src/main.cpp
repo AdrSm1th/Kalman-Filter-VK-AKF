@@ -30,8 +30,10 @@ int main() {
 		Eigen::VectorXd m0 = Eigen::VectorXd::Constant(
 			n, config.initialTemperature
 		);
-		Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(n, n);
+		Eigen::MatrixXd P0 =
+			0.01 * Eigen::MatrixXd::Identity(n, n);
 		double Q = config.Q;
+
 		Eigen::VectorXd R = samples[0].trueR;
 
 		std::vector<Eigen::VectorXd> kf_m;
