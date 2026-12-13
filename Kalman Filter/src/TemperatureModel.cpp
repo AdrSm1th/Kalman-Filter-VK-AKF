@@ -17,7 +17,8 @@ TemperatureModel::TemperatureModel(const char* filename, bool test, std::vector<
 	Eigen::MatrixXd B;
 
 	if (test) {
-		data >> nX_ >> nY_ >> nB >> params_.a >> delta_t_;
+		double b = 0;
+		data >> nX_ >> nY_ >> nB >> params_.a >> b >> delta_t_;
 		B.setZero(nX_ * nY_, nB);
 
 		for (int j = 0; j < nB; j++)
@@ -26,16 +27,15 @@ TemperatureModel::TemperatureModel(const char* filename, bool test, std::vector<
 			{
 				double bij = 0;
 				data >> bij;
-				B(i, j) = bij;
+				B(i, j) = b * bij;
 			}
 		}
 	}
 	else {
-		int heatZone = 0;
-		data >> nX_ >> nY_ >> nB >> delta_t_ >> heatZone;
+		data >> nX_ >> nY_ >> nB >> delta_t_;
 		B.setZero(nX_ * nY_, nB);
-		params_.identifyModel(*measurements, nX_, nY_, heatZone, 40);
-		B(heatZone, 0) = params_.b;
+		params_.identifyModel(*measurements, nX_, nY_, 40);
+		B.col(0) = params_.b;
 	}
 
 	int n = nX_ * nY_;

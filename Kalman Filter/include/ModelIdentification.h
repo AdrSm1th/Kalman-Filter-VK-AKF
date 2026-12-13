@@ -7,8 +7,8 @@
 struct ModelParameters
 {
    double a = 0;
-   double b = 0;
+   Eigen::VectorXd b;
 
    void identifyModel(const std::vector<Measurement> &measurements,
-      int nX, int nY, int heatZone, int trainSteps);
+      int nX, int nY, int trainSteps);
 };
