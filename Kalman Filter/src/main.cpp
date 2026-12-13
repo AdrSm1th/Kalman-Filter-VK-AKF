@@ -134,6 +134,13 @@ int main() {
 		// Опционально: считаем ошибку без фильтра (только по датчикам)
 		Eigen::VectorXd armse_raw = ARMSE<VBAKF>(false);
 
+		double mean_kf = armse_kf.mean();
+		double mean_vbakf = armse_vbakf.mean();
+		double mean_raw = armse_raw.mean();
+
+		std::cout << "KF: " << mean_kf << "  VB-AKF: " << mean_vbakf << " Raw: " << mean_raw << std::endl;
+		std::cout << "VB-AKF adv: " << (1.0 - mean_vbakf / mean_kf) * 100.0 << " %\n";
+
 		// Сохраняем в CSV
 		std::ofstream armse_file("armse_results.csv");
 		if (armse_file.is_open())
