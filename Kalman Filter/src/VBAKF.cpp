@@ -7,7 +7,7 @@
 VBAKF::VBAKF(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
 	const Eigen::VectorXd& alpha0, const Eigen::VectorXd& beta0,
 	const Eigen::DiagonalMatrix<double, Eigen::Dynamic>& Q,
-	const Eigen::SparseMatrix<double>& A, const Eigen::MatrixXd &B,
+	const Eigen::MatrixXd &A, const Eigen::MatrixXd &B,
 	const Eigen::SparseMatrix<double>& H,
 	double rho, int iterations)
 	: m_(m0), P_(P0), alpha_(alpha0), beta_(beta0), Q_(Q), A_(A), B_(B), H_(H), rho_(rho), iterations_(iterations)
@@ -39,7 +39,7 @@ VBAKF::VBAKF()
 void VBAKF::init(const Eigen::VectorXd& m0, const Eigen::MatrixXd& P0,
 	const Eigen::VectorXd& alpha0, const Eigen::VectorXd& beta0,
 	const Eigen::DiagonalMatrix<double, Eigen::Dynamic>& Q,
-	const Eigen::SparseMatrix<double>& A, const Eigen::MatrixXd &B,
+	const Eigen::MatrixXd& A, const Eigen::MatrixXd &B,
 	const Eigen::SparseMatrix<double>& H,
 	double rho, int iterations)
 {

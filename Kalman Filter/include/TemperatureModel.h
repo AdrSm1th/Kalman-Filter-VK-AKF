@@ -17,9 +17,9 @@ public:
 
 	//void setCurrentTemperature(const Eigen::VectorXd &vec);
 
-	const Eigen::SparseMatrix<double> &getA();
+	const Eigen::MatrixXd &getFi();
+	const Eigen::MatrixXd &getPsi();
 	const Eigen::SparseMatrix<double> &getH();
-	const Eigen::MatrixXd &getB();
 
 private:
 	//Eigen::VectorXd temperature_;
@@ -28,9 +28,8 @@ private:
 	ModelParameters params_;
 	double delta_t_;
 	int neighboursCount(int i, int j) const;
-	Eigen::SparseMatrix<double> A_;
-	Eigen::MatrixXd B_;
+	Eigen::MatrixXd Fi_;
+	Eigen::MatrixXd Psi_;
 	Eigen::SparseMatrix<double> H_;
-	void build_A();
-	void build_B(const Eigen::MatrixXd &b);
+	Eigen::MatrixXd build_A();
 };

@@ -17,15 +17,14 @@ Eigen::VectorXd ARMSE(bool isFiltered)
 	GeneratorConfig config;
 	TemperatureModel model("data/in.txt");
 
-	auto A = model.getA();
-	auto B = model.getB();
+	auto A = model.getFi();
+	auto B = model.getPsi();
 	auto H = model.getH();
 
 	int zones = A.rows();
 	int sensors = H.rows();
 
 	Eigen::VectorXd armse = Eigen::VectorXd::Zero(zones);
-
 
 	std::vector<Eigen::VectorXd> RMSE(config.sampleCount, Eigen::VectorXd::Zero(zones));
 
@@ -46,7 +45,7 @@ Eigen::VectorXd ARMSE(bool isFiltered)
 		Eigen::VectorXd R = samples[0].trueR;
 
 		Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(sensors);
-		Eigen::VectorXd beta0 = Eigen::VectorXd::Ones(sensors);
+		Eigen::VectorXd beta0 = alpha0.cwiseProduct(R);
 		double rho = 0.98;
 		int iterations = 3;
 

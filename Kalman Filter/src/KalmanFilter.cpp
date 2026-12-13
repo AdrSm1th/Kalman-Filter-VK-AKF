@@ -4,7 +4,7 @@
 #include <Eigen/Dense>
 
 KalmanFilter::KalmanFilter(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q,
-	const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A,
+	const Eigen::VectorXd &R, const Eigen::MatrixXd &A,
 	const Eigen::MatrixXd &B, const Eigen::SparseMatrix<double> &H)
 	: m_(m0), P_(P0), R_(R), A_(A), B_(B), H_(H)
 {
@@ -19,7 +19,7 @@ KalmanFilter::KalmanFilter()
 }
 
 void KalmanFilter::init(const Eigen::VectorXd &m0, const Eigen::MatrixXd &P0, double Q,
-	const Eigen::VectorXd &R, const Eigen::SparseMatrix<double> &A,
+	const Eigen::VectorXd &R, const Eigen::MatrixXd &A,
 	const Eigen::MatrixXd &B, const Eigen::SparseMatrix<double> &H)
 {
 	m_ = m0;

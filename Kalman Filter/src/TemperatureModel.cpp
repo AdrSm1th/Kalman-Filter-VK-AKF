@@ -1,7 +1,9 @@
 #include "TemperatureModel.h"
 #include <Eigen\Sparse>
+#include <Eigen/Eigenvalues>
 #include <vector>
 #include <fstream>
+#include <cmath>
 
 TemperatureModel::TemperatureModel(const char* filename, bool test, std::vector<Measurement> *measurements)
 {
@@ -12,11 +14,11 @@ TemperatureModel::TemperatureModel(const char* filename, bool test, std::vector<
 	}
 
 	int nB = 0;
-	Eigen::MatrixXd b;
+	Eigen::MatrixXd B;
 
 	if (test) {
 		data >> nX_ >> nY_ >> nB >> params_.a >> delta_t_;
-		b.setZero(nX_ * nY_, nB);
+		B.setZero(nX_ * nY_, nB);
 
 		for (int j = 0; j < nB; j++)
 		{
@@ -24,20 +26,41 @@ TemperatureModel::TemperatureModel(const char* filename, bool test, std::vector<
 			{
 				double bij = 0;
 				data >> bij;
-				b(i, j) = bij;
+				B(i, j) = bij;
 			}
 		}
 	}
 	else {
 		int heatZone = 0;
 		data >> nX_ >> nY_ >> nB >> delta_t_ >> heatZone;
-		b.setZero(nX_ * nY_, nB);
+		B.setZero(nX_ * nY_, nB);
 		params_.identifyModel(*measurements, nX_, nY_, heatZone, 40);
-		b(heatZone, 0) = params_.b;
+		B(heatZone, 0) = params_.b;
 	}
 
-	build_A();
-	build_B(b);
+	int n = nX_ * nY_;
+
+	Eigen::MatrixXd A = build_A();
+
+	Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(A);
+	Eigen::VectorXd lambda = solver.eigenvalues();
+	Eigen::MatrixXd P = solver.eigenvectors();
+
+	Eigen::VectorXd expLambda(n);
+	Eigen::VectorXd delta(n);
+
+	for (int i = 0; i < n; i++)
+	{
+		expLambda(i) = std::exp(lambda(i) * delta_t_);
+
+		if (std::abs(lambda(i)) < 1e-12)
+			delta(i) = delta_t_;
+		else
+			delta(i) = std::expm1(lambda(i) * delta_t_) / lambda(i);
+	}
+
+	Fi_ = P * expLambda.asDiagonal() * P.transpose();
+	Psi_ = P * delta.asDiagonal() * P.transpose() * B;
 
 	int d = 0;
 	data >> d;
@@ -81,51 +104,34 @@ int TemperatureModel::neighboursCount(int i, int j) const
 	return nn;
 }
 
-void TemperatureModel::build_A()
+Eigen::MatrixXd TemperatureModel::build_A()
 {
 	int n = nX_ * nY_;
-	double adt = params_.a * delta_t_;
+	double a = params_.a;
 
-	A_.resize(n, n);
-
-	std::vector<Eigen::Triplet<double>> triplets;
-	triplets.reserve(5 * n);
+	Eigen::MatrixXd A = Eigen::MatrixXd::Zero(n, n);
 
 	for (int k = 0; k < n; k++)
 	{
 		int i = k / nY_;
 		int j = k % nY_;
 
-		triplets.emplace_back(k, k,
-			1.0 - adt * neighboursCount(i, j));
+		A(k, k) = -a * neighboursCount(i, j);
 
 		if (i > 0)
-		{
-			triplets.emplace_back(k, k - nY_, adt);
-		}
+			A(k, k - nY_) = a;
+
 		if (i < nX_ - 1)
-		{
-			triplets.emplace_back(k, k + nY_, adt);
-		}
+			A(k, k + nY_) = a;
+
 		if (j > 0)
-		{
-			triplets.emplace_back(k, k - 1, adt);
-		}
+			A(k, k - 1) = a;
+
 		if (j < nY_ - 1)
-		{
-			triplets.emplace_back(k, k + 1, adt);
-		}
+			A(k, k + 1) = a;
 	}
 
-	A_.setFromTriplets(triplets.begin(), triplets.end());
-}
-
-void TemperatureModel::build_B(const Eigen::MatrixXd &b)
-{
-	if (b.rows() != nX_ * nY_)
-		throw std::invalid_argument("Invalid B size");
-
-	B_ = b * delta_t_;
+	return A;
 }
 
 int TemperatureModel::getN()
@@ -138,14 +144,14 @@ int TemperatureModel::getN()
 //	temperature_ = vec;
 //}
 
-const Eigen::SparseMatrix<double> &TemperatureModel::getA()
+const Eigen::MatrixXd &TemperatureModel::getFi()
 {
-	return A_;
+	return Fi_;
 }
 
-const Eigen::MatrixXd &TemperatureModel::getB()
+const Eigen::MatrixXd &TemperatureModel::getPsi()
 {
-	return B_;
+	return Psi_;
 }
 
 const Eigen::SparseMatrix<double> &TemperatureModel::getH()

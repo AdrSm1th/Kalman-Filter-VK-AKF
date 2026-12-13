@@ -40,8 +40,8 @@ int main() {
 		//kf_P.reserve(config.sampleCount);
 
 		KalmanFilter KF(m0, P0, Q, R,
-			temperatureModel.getA(),
-			temperatureModel.getB(),
+			temperatureModel.getFi(),
+			temperatureModel.getPsi(),
 			temperatureModel.getH());
 
 		for (const Sample &sample : samples)
@@ -68,7 +68,7 @@ int main() {
 		int d = temperatureModel.getH().rows();
 
 		Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(d);
-		Eigen::VectorXd beta0 = Eigen::VectorXd::Ones(d);
+		Eigen::VectorXd beta0 = alpha0.cwiseProduct(R);
 
 		Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_mat(n);
 		Q_mat.diagonal().setConstant(Q);
@@ -77,8 +77,8 @@ int main() {
 		int iterations = 3;
 
 		VBAKF VBA_KF(m0, P0, alpha0, beta0, Q_mat,
-			temperatureModel.getA(),
-			temperatureModel.getB(),
+			temperatureModel.getFi(),
+			temperatureModel.getPsi(),
 			temperatureModel.getH(),
 			rho, iterations);
 
@@ -198,14 +198,14 @@ int main() {
 		int iterations = 3;
 
 		KalmanFilter KF(measurements[0].y, P0, Q, R,
-			temperatureModel.getA(),
-			temperatureModel.getB(),
+			temperatureModel.getFi(),
+			temperatureModel.getPsi(),
 			temperatureModel.getH());
 
 
 		VBAKF VBA_KF(measurements[0].y, P0, alpha0, beta0, Q_mat,
-			temperatureModel.getA(),
-			temperatureModel.getB(),
+			temperatureModel.getFi(),
+			temperatureModel.getPsi(),
 			temperatureModel.getH(),
 			rho, iterations);
 
