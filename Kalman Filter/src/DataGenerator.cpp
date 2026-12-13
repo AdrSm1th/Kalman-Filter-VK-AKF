@@ -55,9 +55,9 @@ std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel 
 	int n = model.getN();
 	int d = model.getH().rows();
 
-	sample.trueTemperature.setConstant(d, config.initialTemperature);
+	sample.trueTemperature.setConstant(n, config.initialTemperature);
 	sample.measurement = model.getH() * sample.trueTemperature;
-	sample.trueR.setConstant(n, getTrueR(0, config));
+	sample.trueR.setConstant(d, getTrueR(0, config));
 
 	for (int i = 0; i < config.sampleCount; i++) {
 		Eigen::VectorXd u(2);

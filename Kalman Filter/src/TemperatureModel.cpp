@@ -21,9 +21,9 @@ TemperatureModel::TemperatureModel(const char* filename, bool test, std::vector<
 		data >> nX_ >> nY_ >> nB >> params_.a >> b >> delta_t_;
 		B.setZero(nX_ * nY_, nB);
 
-		for (int j = 0; j < nB; j++)
+		for (int i = 0; i < nX_ * nY_; i++)
 		{
-			for (int i = 0; i < nX_ * nY_; i++)
+			for (int j = 0; j < nB; j++)
 			{
 				double bij = 0;
 				data >> bij;

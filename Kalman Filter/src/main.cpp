@@ -57,7 +57,7 @@ int main() {
 			return 1;
 		}
 
-		kf_data << "step,zone,true_temp,measurement,kf_m,\n";
+		kf_data << "step,zone,true_temp,measurement,kf_m\n";
 
 		for (int step = 0; step < config.sampleCount; step++) {
 			for (int zone = 0; zone < n; zone++) {
