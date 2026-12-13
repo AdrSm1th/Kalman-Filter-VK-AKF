@@ -10,6 +10,7 @@ struct Sample {
 	Eigen::VectorXd trueTemperature;
 	Eigen::VectorXd measurement;
 	Eigen::VectorXd trueR;
+   Eigen::VectorXd u;
 };
 
 enum class NoiseType {
@@ -25,7 +26,7 @@ struct GeneratorConfig {
    double Q = 0.01;
 
    double lowR = 0.2;
-   double highR = 50.0;
+   double highR = 1.0;
 
    int jumpStart = 100;
    int jumpEnd = 200;
@@ -34,9 +35,11 @@ struct GeneratorConfig {
 
    double period = 100.0;
 
-   Eigen::VectorXd u{ {1.0, 1.0} };
+   NoiseType scenario = NoiseType::Constant;
 
-   NoiseType scenario = NoiseType::Jump;
+   double u1(int step) const;
+   double u2(int step) const;
 };
+
 
 std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel &model);

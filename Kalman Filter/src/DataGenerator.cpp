@@ -27,6 +27,14 @@ double getTrueR(int step, const GeneratorConfig &config) {
 	}
 }
 
+double GeneratorConfig::u1(int step) const {
+	return step < 100 || (step >= 200 && step < 300) ? 1.0 : 0.0;
+}
+double GeneratorConfig::u2(int step) const {
+	return step >= 100 ? 1.0 : 0.0;
+}
+
+
 std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel &model) {
 	std::vector<Sample> samples;
 	samples.reserve(config.sampleCount);
@@ -52,8 +60,10 @@ std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel 
 	sample.trueR.setConstant(n, getTrueR(0, config));
 
 	for (int i = 0; i < config.sampleCount; i++) {
-
-		sample.trueTemperature = model.getFi() * sample.trueTemperature + model.getPsi() * config.u;
+		Eigen::VectorXd u(2);
+		u << config.u1(i), config.u2(i);
+		sample.u = u;
+		sample.trueTemperature = model.getFi() * sample.trueTemperature + model.getPsi() * u;
 
 		for (int i = 0; i < n; i++)
 		{

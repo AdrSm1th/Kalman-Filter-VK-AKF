@@ -17,7 +17,7 @@ int main() {
 	setlocale(LC_ALL, "Russian");
 	setlocale(LC_NUMERIC, "C");
 
-	bool test = false;
+	bool test = true;
 
 	if (test) {
 		//Генерация истинной температуры, данных датчика и дисперсии шума
@@ -46,7 +46,7 @@ int main() {
 
 		for (const Sample &sample : samples)
 		{
-			KF.update(sample.measurement, config.u);
+			KF.update(sample.measurement, sample.u);
 			kf_m.push_back(KF.getM());
 			//kf_P.push_back(KF.getP());
 		}
@@ -56,6 +56,8 @@ int main() {
 			std::cerr << "Ошибка открытия файла\n";
 			return 1;
 		}
+
+		kf_data << "step,zone,true_temp,measurement,kf_m,\n";
 
 		for (int step = 0; step < config.sampleCount; step++) {
 			for (int zone = 0; zone < n; zone++) {
@@ -92,7 +94,7 @@ int main() {
 
 		for (const Sample &sample : samples)
 		{
-			VBA_KF.update(sample.measurement, config.u);
+			VBA_KF.update(sample.measurement, sample.u);
 			vbakf_m.push_back(VBA_KF.getM());
 			vbakf_P.push_back(VBA_KF.getP());
 			vbakf_Reff.push_back(VBA_KF.getEffectiveR().diagonal());

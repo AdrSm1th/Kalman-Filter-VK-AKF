@@ -64,7 +64,7 @@ Eigen::VectorXd ARMSE(bool isFiltered)
 		{
 			if (isFiltered)
 			{
-				filter.update(samples[i].measurement, config.u);
+				filter.update(samples[i].measurement, samples[i].u);
 				RMSE[i].array() += (samples[i].trueTemperature - filter.getM()).array() * (samples[i].trueTemperature - filter.getM()).array();
 			}
 			else
