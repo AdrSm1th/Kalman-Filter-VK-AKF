@@ -19,7 +19,7 @@ int main() {
 	setlocale(LC_ALL, "Russian");
 	setlocale(LC_NUMERIC, "C");
 
-	int type = 4;
+	int type = 1;
 
 	if (type == 0) {
 		//Генерация истинной температуры, данных датчика и дисперсии шума
@@ -80,13 +80,13 @@ int main() {
 		Q_mat.diagonal().setConstant(Q);
 
 		double rho = config.rho;
-		int iterations = 3;
+		int iterations = config.iterations;
 
 		VBAKF VBA_KF(m0, P0, alpha0, beta0, Q_mat,
 			temperatureModel.getFi(),
 			temperatureModel.getPsi(),
 			temperatureModel.getH(),
-			rho, iterations);
+			rho, config.iterations);
 
 		std::vector<Eigen::VectorXd> vbakf_m;
 		std::vector<Eigen::MatrixXd> vbakf_P;
@@ -185,7 +185,7 @@ int main() {
 			return 1;
 		}
 
-		TemperatureModel temperatureModel("data/in.txt", false, &measurements);
+		TemperatureModel temperatureModel("data/in_real.txt", false, &measurements);
 		int n = temperatureModel.getN();
 
 		Eigen::MatrixXd P0 =

@@ -46,7 +46,7 @@ Eigen::VectorXd ARMSE(bool isFiltered, GeneratorConfig &config)
 		Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(sensors);
 		Eigen::VectorXd beta0 = alpha0.cwiseProduct(R);
 		double rho = config.rho;
-		int iterations = 3;
+		int iterations = config.iterations;
 
 		Filter filter;
 
