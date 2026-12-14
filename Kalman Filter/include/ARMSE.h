@@ -12,9 +12,8 @@
 
 const int EXP_COUNT = 100;
 template <typename Filter>
-Eigen::VectorXd ARMSE(bool isFiltered)
+Eigen::VectorXd ARMSE(bool isFiltered, GeneratorConfig &config)
 {
-	GeneratorConfig config;
 	TemperatureModel model("data/in.txt");
 
 	auto A = model.getFi();
@@ -46,7 +45,7 @@ Eigen::VectorXd ARMSE(bool isFiltered)
 
 		Eigen::VectorXd alpha0 = Eigen::VectorXd::Ones(sensors);
 		Eigen::VectorXd beta0 = alpha0.cwiseProduct(R);
-		double rho = 0.98;
+		double rho = config.rho;
 		int iterations = 3;
 
 		Filter filter;

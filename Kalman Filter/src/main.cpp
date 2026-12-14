@@ -17,9 +17,9 @@ int main() {
 	setlocale(LC_ALL, "Russian");
 	setlocale(LC_NUMERIC, "C");
 
-	bool test = true;
+	int type = 0;
 
-	if (test) {
+	if (type == 0) {
 		//Генерация истинной температуры, данных датчика и дисперсии шума
 		TemperatureModel temperatureModel("data/in.txt");
 		int n = temperatureModel.getN();
@@ -77,7 +77,7 @@ int main() {
 		Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q_mat(n);
 		Q_mat.diagonal().setConstant(Q);
 
-		double rho = 0.98;
+		double rho = config.rho;
 		int iterations = 3;
 
 		VBAKF VBA_KF(m0, P0, alpha0, beta0, Q_mat,
@@ -130,11 +130,11 @@ int main() {
 		std::cout << "\nЗапуск расчета ARMSE (100 экспериментов)... Пожалуйста, подождите.\n";
 
 		// Считаем ошибки для обоих фильтров
-		Eigen::VectorXd armse_kf = ARMSE<KalmanFilter>(true);
-		Eigen::VectorXd armse_vbakf = ARMSE<VBAKF>(true);
+		Eigen::VectorXd armse_kf = ARMSE<KalmanFilter>(true, config);
+		Eigen::VectorXd armse_vbakf = ARMSE<VBAKF>(true, config);
 
 		// Опционально: считаем ошибку без фильтра (только по датчикам)
-		Eigen::VectorXd armse_raw = ARMSE<VBAKF>(false);
+		Eigen::VectorXd armse_raw = ARMSE<VBAKF>(false, config);
 
 		double mean_kf = armse_kf.mean();
 		double mean_vbakf = armse_vbakf.mean();
@@ -165,7 +165,7 @@ int main() {
 			std::cerr << "Ошибка: Не удалось открыть 'armse_results.csv' для записи.\n";
 		}
 	}
-	else 
+	else if (type == 1)
 	{
 		auto measurements = loadMeasurements(
 			"data/position_19.csv", 20, 1
@@ -249,6 +249,56 @@ int main() {
 					<< vbakf_R(i) << ","
 					<< measurement.u(0) << "\n";
 			}
+		}
+	}
+	else if (type == 2)
+	{
+		TemperatureModel temperatureModel("data/in.txt");
+		int n = temperatureModel.getN();
+		GeneratorConfig config;
+		std::vector<Sample> samples = gen_samples(config, temperatureModel);
+
+		std::vector<double> highRValues = {
+			 0.5, 1.0, 5.0, 10.0, 50.0
+		};
+
+		std::vector<double> rhoValues = {
+			 0.5, 0.6, 0.7, 0.8, 0.85,
+			 0.9, 0.95, 0.98, 0.99, 1.0
+		};
+
+		std::ofstream file("rho_research.csv");
+
+		file << "highR,rho,armse\n";
+
+		for (double highR : highRValues)
+		{
+			config.highR = highR;
+
+			double bestARMSE = std::numeric_limits<double>::infinity();
+			double bestRho = 0.0;
+
+			for (double rho : rhoValues)
+			{
+				config.rho = rho;
+
+				double armse = ARMSE<VBAKF>(true, config).mean();
+
+				file << highR << ","
+					<< rho << ","
+					<< armse << "\n";
+
+				if (armse < bestARMSE)
+				{
+					bestARMSE = armse;
+					bestRho = rho;
+				}
+			}
+
+			std::cout << "R = " << highR
+				<< ", Best rho = " << bestRho
+				<< ", ARMSE = " << bestARMSE
+				<< '\n';
 		}
 	}
 }

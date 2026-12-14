@@ -32,8 +32,8 @@ struct GeneratorConfig {
    double initialTemperature = 22.0;
    double Q = 0.01;
 
-   double lowR = 5;
-   double highR = 101;
+   double lowR = 1;
+   double highR = 11;
 
    int jumpStart = 100;
    int jumpEnd = 200;
@@ -42,7 +42,9 @@ struct GeneratorConfig {
 
    double period = 100.0;
 
-   NoiseDistribution distribution = NoiseDistribution::Outliers;
+   double rho = 0.7;
+
+   NoiseDistribution distribution = NoiseDistribution::Gaussian;
 
    double studentNu = 3;
 
@@ -50,7 +52,7 @@ struct GeneratorConfig {
    double outlierProbability = 0.05;
    double outlierScale = 50.0;
 
-   NoiseType scenario = NoiseType::Constant;
+   NoiseType scenario = NoiseType::Jump;
 
    double u1(int step) const;
    double u2(int step) const;
