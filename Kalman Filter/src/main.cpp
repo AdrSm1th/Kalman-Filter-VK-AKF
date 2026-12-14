@@ -13,11 +13,13 @@
 #include <Eigen/Dense>
 #include <locale.h>
 
+void findBestRho(GeneratorConfig config);
+
 int main() {
 	setlocale(LC_ALL, "Russian");
 	setlocale(LC_NUMERIC, "C");
 
-	int type = 0;
+	int type = 4;
 
 	if (type == 0) {
 		//Генерация истинной температуры, данных датчика и дисперсии шума
@@ -253,52 +255,96 @@ int main() {
 	}
 	else if (type == 2)
 	{
-		TemperatureModel temperatureModel("data/in.txt");
-		int n = temperatureModel.getN();
 		GeneratorConfig config;
-		std::vector<Sample> samples = gen_samples(config, temperatureModel);
 
 		std::vector<double> highRValues = {
 			 0.5, 1.0, 5.0, 10.0, 50.0
 		};
 
-		std::vector<double> rhoValues = {
-			 0.5, 0.6, 0.7, 0.8, 0.85,
-			 0.9, 0.95, 0.98, 0.99, 1.0
-		};
-
-		std::ofstream file("rho_research.csv");
-
-		file << "highR,rho,armse\n";
-
 		for (double highR : highRValues)
 		{
 			config.highR = highR;
 
-			double bestARMSE = std::numeric_limits<double>::infinity();
-			double bestRho = 0.0;
+			std::cout << "R = " << highR;
 
-			for (double rho : rhoValues)
-			{
-				config.rho = rho;
-
-				double armse = ARMSE<VBAKF>(true, config).mean();
-
-				file << highR << ","
-					<< rho << ","
-					<< armse << "\n";
-
-				if (armse < bestARMSE)
-				{
-					bestARMSE = armse;
-					bestRho = rho;
-				}
-			}
-
-			std::cout << "R = " << highR
-				<< ", Best rho = " << bestRho
-				<< ", ARMSE = " << bestARMSE
-				<< '\n';
+			findBestRho(config);
 		}
 	}
+	else if (type == 3)
+	{
+		GeneratorConfig config;
+
+		config.scenario = NoiseType::Sinusoidal;
+		config.distribution = NoiseDistribution::Gaussian;
+
+		config.lowR = 1.0;
+		config.period = 100;
+
+		std::vector<double> amplitudes = {
+			 2.0, 5.0, 10.0, 25.0, 50.0
+		};
+
+
+		for (double amplitude : amplitudes)
+		{
+			config.highR = config.lowR + 2.0 * amplitude;
+
+			std::cout << "A = " << amplitude << ", ";
+
+			findBestRho(config);
+		}
+	}
+
+	else if (type == 4) 
+	{
+		GeneratorConfig config;
+
+		config.scenario = NoiseType::Sinusoidal;
+		config.distribution = NoiseDistribution::Gaussian;
+
+		config.lowR = 1.0;
+		config.highR = 11.0;
+
+		std::vector<int> periods = {
+			 10, 25, 50, 100, 150, 300
+		};
+
+		for (int period : periods)
+		{
+			config.period = period;
+
+			std::cout << "T = " << period << ", ";
+
+			findBestRho(config);
+		}
+
+	}
+}
+
+void findBestRho(GeneratorConfig config)
+{
+	std::vector<double> rhoValues = {
+		 0.5, 0.6, 0.7, 0.8, 0.85,
+		 0.9, 0.95, 0.98, 0.99, 1.0
+	};
+
+	double bestARMSE = std::numeric_limits<double>::infinity();
+	double armseKF = ARMSE<KalmanFilter>(true, config).mean();
+	double bestRho = 0.0;
+
+	for (double rho : rhoValues)
+	{
+		config.rho = rho;
+
+		double armse = ARMSE<VBAKF>(true, config).mean();
+
+		if (armse < bestARMSE)
+		{
+			bestARMSE = armse;
+			bestRho = rho;
+		}
+	}
+
+	std::cout << "Best rho = " << bestRho
+		<< ", ARMSE = " << bestARMSE << ", KF ARMSE " << armseKF << '\n';
 }

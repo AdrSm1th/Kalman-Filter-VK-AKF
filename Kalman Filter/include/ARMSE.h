@@ -35,7 +35,7 @@ Eigen::VectorXd ARMSE(bool isFiltered, GeneratorConfig &config)
 		
 		Eigen::VectorXd m0(zones);
 		m0.setConstant(config.initialTemperature);
-		Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(zones,zones);
+		Eigen::MatrixXd P0 = 0.1 * Eigen::MatrixXd::Identity(zones,zones);
 
 		Eigen::DiagonalMatrix<double, Eigen::Dynamic> Q(zones);
 		Q.diagonal().setConstant(config.Q);

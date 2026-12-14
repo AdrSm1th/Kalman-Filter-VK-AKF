@@ -42,7 +42,7 @@ struct GeneratorConfig {
 
    double period = 100.0;
 
-   double rho = 0.7;
+   double rho = 0.99;
 
    NoiseDistribution distribution = NoiseDistribution::Gaussian;
 
@@ -52,7 +52,7 @@ struct GeneratorConfig {
    double outlierProbability = 0.05;
    double outlierScale = 50.0;
 
-   NoiseType scenario = NoiseType::Jump;
+   NoiseType scenario = NoiseType::Sinusoidal;
 
    double u1(int step) const;
    double u2(int step) const;
@@ -60,3 +60,4 @@ struct GeneratorConfig {
 
 
 std::vector<Sample> gen_samples(const GeneratorConfig &config, TemperatureModel &model);
+void findBestRho(GeneratorConfig config);
