@@ -5,6 +5,8 @@
 #include "TemperatureModel.h"
 #include "DataLoader.h"
 #include "ModelIdentification.h"
+#include "Experiment.h"
+#include "RecordCSV.h"
 
 #include <vector>
 #include <fstream>
@@ -12,14 +14,14 @@
 #include <Eigen/Sparse>
 #include <Eigen/Dense>
 #include <locale.h>
-
-void findBestRho(GeneratorConfig config);
+#include <random>
+#include <iomanip>
 
 int main() {
 	setlocale(LC_ALL, "Russian");
 	setlocale(LC_NUMERIC, "C");
 
-	int type = 1;
+	int type = 0;
 
 	if (type == 0) {
 		//Генерация истинной температуры, данных датчика и дисперсии шума
@@ -33,7 +35,7 @@ int main() {
 			n, config.initialTemperature
 		);
 		Eigen::MatrixXd P0 =
-			0.01 * Eigen::MatrixXd::Identity(n, n);
+			0.1 * Eigen::MatrixXd::Identity(n, n);
 		double Q = config.Q;
 
 		Eigen::VectorXd R = samples[0].trueR;
@@ -41,7 +43,6 @@ int main() {
 		std::vector<Eigen::VectorXd> kf_m;
 		std::vector<Eigen::MatrixXd> kf_P;
 		kf_m.reserve(config.sampleCount);
-		//kf_P.reserve(config.sampleCount);
 
 		KalmanFilter KF(m0, P0, Q, R,
 			temperatureModel.getFi(),
@@ -52,23 +53,9 @@ int main() {
 		{
 			KF.update(sample.measurement, sample.u);
 			kf_m.push_back(KF.getM());
-			//kf_P.push_back(KF.getP());
 		}
 
-		std::ofstream kf_data("kf_data.csv");
-		if (!kf_data.is_open()) {
-			std::cerr << "Ошибка открытия файла\n";
-			return 1;
-		}
-
-		kf_data << "step,zone,true_temp,measurement,kf_m\n";
-
-		for (int step = 0; step < config.sampleCount; step++) {
-			for (int zone = 0; zone < n; zone++) {
-				kf_data << step << "," << zone << "," << samples[step].trueTemperature[zone] << "," << samples[step].measurement[zone] << "," << kf_m[step][zone] << "\n";
-			}
-		}
-		kf_data.close();
+		recordKF(config, kf_m, samples);
 
 		//VBAKF
 		int d = temperatureModel.getH().rows();
@@ -104,30 +91,7 @@ int main() {
 			vbakf_Reff.push_back(VBA_KF.getEffectiveR().diagonal());
 		}
 
-		std::ofstream vbakf_data("vbakf_results.csv");
-		if (!vbakf_data.is_open()) {
-			std::cerr << "Ошибка открытия файла vbakf_results.csv\n";
-			return 1;
-		}
-
-		vbakf_data << "step,zone,true_temp,measurement,vbakf_m,vbakf_R\n";
-
-		for (int step = 0; step < config.sampleCount; step++) {
-			for (int zone = 0; zone < n; zone++) {
-				// Проверка на всякий случай: если количество датчиков (d) меньше, чем зон (n)
-				double meas_val = (zone < samples[step].measurement.size()) ? samples[step].measurement[zone] : 0.0;
-				double vbakf_r_val = (zone < vbakf_Reff[step].size()) ? vbakf_Reff[step][zone] : 0.0;
-
-				vbakf_data << step << ","
-					<< zone << ","
-					<< samples[step].trueTemperature[zone] << ","
-					<< meas_val << ","
-					<< vbakf_m[step][zone] << ","
-					<< vbakf_r_val << "\n";
-			}
-		}
-		vbakf_data.close();
-
+		recordVBAKF(config, vbakf_m, vbakf_P, vbakf_Reff, samples);
 
 		std::cout << "\nЗапуск расчета ARMSE (100 экспериментов)... Пожалуйста, подождите.\n";
 
@@ -145,27 +109,7 @@ int main() {
 		std::cout << "KF: " << mean_kf << "  VB-AKF: " << mean_vbakf << " Raw: " << mean_raw << std::endl;
 		std::cout << "VB-AKF adv: " << (1.0 - mean_vbakf / mean_kf) * 100.0 << " %\n";
 
-		// Сохраняем в CSV
-		std::ofstream armse_file("armse_results.csv");
-		if (armse_file.is_open())
-		{
-			armse_file << "zone,kf_armse,vbakf_armse,not_filtered\n";
-
-			for (int i = 0; i < armse_kf.size(); ++i)
-			{
-				armse_file << i << ","
-					<< armse_kf[i] << ","
-					<< armse_vbakf[i] << ","
-					<< armse_raw[i] << "\n";
-			}
-
-			armse_file.close();
-			std::cout << "Результаты ARMSE успешно сохранены в 'armse_results.csv'\n";
-		}
-		else
-		{
-			std::cerr << "Ошибка: Не удалось открыть 'armse_results.csv' для записи.\n";
-		}
+		recordARMSE(armse_kf, armse_vbakf, armse_raw);
 	}
 	else if (type == 1)
 	{
@@ -255,96 +199,19 @@ int main() {
 	}
 	else if (type == 2)
 	{
-		GeneratorConfig config;
-
-		std::vector<double> highRValues = {
-			 0.5, 1.0, 5.0, 10.0, 50.0
-		};
-
-		for (double highR : highRValues)
-		{
-			config.highR = highR;
-
-			std::cout << "R = " << highR;
-
-			findBestRho(config);
-		}
+		bestRhoJumpExperiment();
 	}
 	else if (type == 3)
 	{
-		GeneratorConfig config;
-
-		config.scenario = NoiseType::Sinusoidal;
-		config.distribution = NoiseDistribution::Gaussian;
-
-		config.lowR = 1.0;
-		config.period = 100;
-
-		std::vector<double> amplitudes = {
-			 2.0, 5.0, 10.0, 25.0, 50.0
-		};
-
-
-		for (double amplitude : amplitudes)
-		{
-			config.highR = config.lowR + 2.0 * amplitude;
-
-			std::cout << "A = " << amplitude << ", ";
-
-			findBestRho(config);
-		}
+		bestRhoAExperiment();
 	}
 
 	else if (type == 4) 
 	{
-		GeneratorConfig config;
-
-		config.scenario = NoiseType::Sinusoidal;
-		config.distribution = NoiseDistribution::Gaussian;
-
-		config.lowR = 1.0;
-		config.highR = 11.0;
-
-		std::vector<int> periods = {
-			 10, 25, 50, 100, 150, 300
-		};
-
-		for (int period : periods)
-		{
-			config.period = period;
-
-			std::cout << "T = " << period << ", ";
-
-			findBestRho(config);
-		}
-
+		bestRhoTExperiment();
 	}
-}
-
-void findBestRho(GeneratorConfig config)
-{
-	std::vector<double> rhoValues = {
-		 0.5, 0.6, 0.7, 0.8, 0.85,
-		 0.9, 0.95, 0.98, 0.99, 1.0
-	};
-
-	double bestARMSE = std::numeric_limits<double>::infinity();
-	double armseKF = ARMSE<KalmanFilter>(true, config).mean();
-	double bestRho = 0.0;
-
-	for (double rho : rhoValues)
+	else if (type == 5)
 	{
-		config.rho = rho;
-
-		double armse = ARMSE<VBAKF>(true, config).mean();
-
-		if (armse < bestARMSE)
-		{
-			bestARMSE = armse;
-			bestRho = rho;
-		}
+		runRealOutliers();
 	}
-
-	std::cout << "Best rho = " << bestRho
-		<< ", ARMSE = " << bestARMSE << ", KF ARMSE " << armseKF << '\n';
 }

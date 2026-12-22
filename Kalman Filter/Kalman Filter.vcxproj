@@ -131,9 +131,11 @@
   <ItemGroup>
     <ClCompile Include="src\DataGenerator.cpp" />
     <ClCompile Include="src\DataLoader.cpp" />
+    <ClCompile Include="src\Experiment.cpp" />
     <ClCompile Include="src\KalmanFilter.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\ModelIdentification.cpp" />
+    <ClCompile Include="src\RecordCSV.cpp" />
     <ClCompile Include="src\TemperatureModel.cpp" />
     <ClCompile Include="src\VBAKF.cpp" />
   </ItemGroup>
@@ -141,9 +143,11 @@
     <ClInclude Include="include\ARMSE.h" />
     <ClInclude Include="include\DataGenerator.h" />
     <ClInclude Include="include\DataLoader.h" />
+    <ClInclude Include="include\Experiment.h" />
     <ClInclude Include="include\KalmanFilter.h" />
     <ClInclude Include="include\Measurement.h" />
     <ClInclude Include="include\ModelIdentification.h" />
+    <ClInclude Include="include\RecordCSV.h" />
     <ClInclude Include="include\TemperatureModel.h" />
     <ClInclude Include="include\VBAKF.h" />
   </ItemGroup>

@@ -42,16 +42,16 @@ struct GeneratorConfig {
 
    double period = 100.0;
 
-   double rho = 0.8;
-   int iterations = 50;
+   double rho = 0.5;
+   int iterations = 3;
 
    NoiseDistribution distribution = NoiseDistribution::Gaussian;
 
    double studentNu = 3;
 
    // Параметры выбросов
-   double outlierProbability = 0.05;
-   double outlierScale = 50.0;
+   double outlierProbability = 0.9;
+   double outlierScale = 500.0;
 
    NoiseType scenario = NoiseType::Jump;
 
